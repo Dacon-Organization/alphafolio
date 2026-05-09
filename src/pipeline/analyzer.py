@@ -3,17 +3,22 @@
 Spec:
 - skills/analysis/basic-metrics.md       — 수익률·비중·평가금액
 - skills/analysis/portfolio-metrics.md   — 포트폴리오 합계
-- skills/analysis/advanced-metrics.md    — 샤프·MDD·변동성·베타 (M2에서 구현)
-- skills/analysis/correlation-diversification.md  (M2)
-- skills/analysis/income-analysis.md     (M2)
-- skills/analysis/turnover-holding.md    (M2)
-
-M1: 수익률·비중·평가금액 3개 함수만.
+- skills/analysis/advanced-metrics.md    — 샤프·MDD·변동성·베타
+- skills/analysis/correlation-diversification.md
+- skills/analysis/income-analysis.md
+- skills/analysis/turnover-holding.md
 """
 from __future__ import annotations
 
+import numpy as np
 import pandas as pd
 
+TRADING_DAYS = 252
+
+
+# ─────────────────────────────────────────────
+# 기본 지표 (M1)
+# ─────────────────────────────────────────────
 
 def compute_returns(df: pd.DataFrame) -> pd.DataFrame:
     """수익률 계산. Spec: skills/analysis/basic-metrics.md#return_rate
@@ -50,5 +55,207 @@ def compute_weights(df: pd.DataFrame) -> pd.DataFrame:
 
 
 def analyze_basic(df: pd.DataFrame) -> pd.DataFrame:
-    """M1 기본 분석: 수익률 + 비중 적용."""
+    """기본 분석: 수익률 + 비중 적용."""
     return compute_weights(compute_returns(df))
+
+
+# ─────────────────────────────────────────────
+# 고급 지표 (M2) — Task 2.3
+# ─────────────────────────────────────────────
+
+def sharpe_ratio(returns: np.ndarray, rf_annual: float = 0.03) -> float:
+    """Spec: skills/analysis/advanced-metrics.md#sharpe_ratio
+
+    샤프 = (연수익 - rf) / 연변동성
+    """
+    r = np.asarray(returns, dtype=float)
+    r = r[~np.isnan(r)]
+    if len(r) < 2:
+        return float("nan")
+    annual_ret = r.mean() * TRADING_DAYS
+    annual_vol = r.std(ddof=1) * np.sqrt(TRADING_DAYS)
+    if annual_vol == 0:
+        return float("nan")
+    return (annual_ret - rf_annual) / annual_vol
+
+
+def max_drawdown(prices: np.ndarray) -> float:
+    """Spec: skills/analysis/advanced-metrics.md#mdd
+
+    최대 낙폭 = min((현재 - 누적최고) / 누적최고). 음수 비율로 반환.
+    """
+    p = np.asarray(prices, dtype=float)
+    p = p[~np.isnan(p)]
+    if len(p) < 2:
+        return float("nan")
+    peak = np.maximum.accumulate(p)
+    drawdown = (p - peak) / peak
+    return float(drawdown.min())
+
+
+def volatility_annual(returns: np.ndarray) -> float:
+    """Spec: skills/analysis/advanced-metrics.md#volatility
+
+    연 변동성 = 일 표준편차 * sqrt(252)
+    """
+    r = np.asarray(returns, dtype=float)
+    r = r[~np.isnan(r)]
+    if len(r) < 2:
+        return float("nan")
+    return float(r.std(ddof=1) * np.sqrt(TRADING_DAYS))
+
+
+def beta(portfolio_returns: np.ndarray, benchmark_returns: np.ndarray) -> float:
+    """Spec: skills/analysis/advanced-metrics.md#beta
+
+    β = Cov(port, bench) / Var(bench)
+    """
+    p = np.asarray(portfolio_returns, dtype=float)
+    b = np.asarray(benchmark_returns, dtype=float)
+    mask = ~(np.isnan(p) | np.isnan(b))
+    p, b = p[mask], b[mask]
+    if len(p) < 2:
+        return float("nan")
+    cov = np.cov(p, b, ddof=1)[0, 1]
+    var_b = np.var(b, ddof=1)
+    if var_b == 0:
+        return float("nan")
+    return float(cov / var_b)
+
+
+def sortino_ratio(returns: np.ndarray, rf_annual: float = 0.03) -> float:
+    """Spec: skills/analysis/advanced-metrics.md#sortino
+
+    소르티노 = (연수익 - rf) / 하방 변동성
+    """
+    r = np.asarray(returns, dtype=float)
+    r = r[~np.isnan(r)]
+    if len(r) < 2:
+        return float("nan")
+    annual_ret = r.mean() * TRADING_DAYS
+    downside = r[r < 0]
+    if len(downside) == 0:
+        return float("inf")
+    downside_vol = downside.std(ddof=1) * np.sqrt(TRADING_DAYS)
+    return (annual_ret - rf_annual) / downside_vol if downside_vol > 0 else float("nan")
+
+
+# ─────────────────────────────────────────────
+# 상관·분산화·회전율·배당 (M2) — Task 2.4
+# ─────────────────────────────────────────────
+
+def correlation_matrix(returns_df: pd.DataFrame) -> pd.DataFrame:
+    """Spec: skills/analysis/correlation-diversification.md#correlation_matrix"""
+    return returns_df.corr()
+
+
+def diversification_ratio(weights: np.ndarray, vols: np.ndarray, corr: np.ndarray) -> float:
+    """Spec: skills/analysis/correlation-diversification.md#diversification_ratio
+
+    DR = sum(w_i * σ_i) / sqrt(w' Σ w)
+    DR > 1 → 분산 효과 존재. DR > 1.5 → 양호.
+    """
+    w = np.asarray(weights)
+    s = np.asarray(vols)
+    cov = np.outer(s, s) * corr
+    weighted_vol_sum = float(np.sum(w * s))
+    portfolio_vol = float(np.sqrt(w @ cov @ w))
+    if portfolio_vol == 0:
+        return float("nan")
+    return weighted_vol_sum / portfolio_vol
+
+
+def annual_turnover(trades: pd.DataFrame, avg_holding_value: float) -> float:
+    """Spec: skills/analysis/turnover-holding.md#annual_turnover
+
+    연 회전율(%) = (연간 거래대금 / 평균 보유가치) * 100
+    """
+    if trades.empty or avg_holding_value <= 0:
+        return 0.0
+    trade_value = (trades["quantity"].astype(float) * trades["price"].astype(float)).sum()
+    days = (trades["trade_date"].max() - trades["trade_date"].min()).days or 1
+    annual_trade = trade_value * (365 / days)
+    return float(annual_trade / avg_holding_value * 100)
+
+
+def avg_holding_days(trades: pd.DataFrame) -> float:
+    """Spec: skills/analysis/turnover-holding.md#avg_holding_days
+
+    BUY-SELL 페어 매칭 후 평균 보유일.
+    M2 단순 구현: ticker 별 (마지막 SELL - 첫 BUY) 평균.
+    """
+    if trades.empty or "trade_type" not in trades.columns:
+        return float("nan")
+    days = []
+    for ticker, g in trades.groupby("ticker"):
+        buys = g[g["trade_type"].str.upper() == "BUY"]["trade_date"]
+        sells = g[g["trade_type"].str.upper() == "SELL"]["trade_date"]
+        if len(buys) and len(sells):
+            days.append((sells.max() - buys.min()).days)
+    return float(np.mean(days)) if days else float("nan")
+
+
+def monthly_dividend(dividends: pd.DataFrame) -> pd.DataFrame:
+    """Spec: skills/analysis/income-analysis.md#monthly_dividend
+
+    월별 배당 합계 (ticker 분해 가능하도록 ticker 컬럼 유지).
+    """
+    if dividends.empty:
+        return pd.DataFrame(columns=["month", "ticker", "amount"])
+    out = dividends.copy()
+    out["month"] = pd.to_datetime(out["pay_date"]).dt.to_period("M").astype(str)
+    return out.groupby(["month", "ticker"], as_index=False)["amount"].sum()
+
+
+# ─────────────────────────────────────────────
+# 분석 모드 + KPI 종합 (M2) — Task 2.5
+# ─────────────────────────────────────────────
+
+def detect_analysis_mode(df: pd.DataFrame) -> str:
+    """Spec: skills/analysis/portfolio-metrics.md#analysis_mode
+
+    Returns:
+        'full_mode'          — 시계열 + 거래내역 + 보유 모두 있음
+        'standard_mode'      — 보유 + (시계열 OR 거래내역)
+        'minimal_mode'       — 보유만
+        'trade_history_mode' — 거래내역만 (보유 없음)
+    """
+    has_holding = {"ticker", "quantity", "avg_price"} <= set(df.columns)
+    has_timeseries = "date" in df.columns or "close" in df.columns
+    has_trades = "trade_type" in df.columns or "trade_date" in df.columns
+
+    if has_holding and has_timeseries and has_trades:
+        return "full_mode"
+    if has_holding and (has_timeseries or has_trades):
+        return "standard_mode"
+    if has_holding:
+        return "minimal_mode"
+    if has_trades:
+        return "trade_history_mode"
+    return "minimal_mode"
+
+
+def portfolio_summary(df: pd.DataFrame) -> dict:
+    """Spec: skills/analysis/portfolio-metrics.md#summary
+
+    KPI 4종: 총 평가금액, 총 손익, 종목수, 수익 종목 비율.
+    """
+    work = compute_weights(compute_returns(df))
+    total_valuation = float(work["valuation"].sum())
+    total_invested = float((work["quantity"].astype(float) * work["avg_price"]).sum())
+    total_pl = total_valuation - total_invested
+    total_return = (total_pl / total_invested * 100) if total_invested > 0 else 0.0
+    profitable = int((work["return_rate"] > 0).sum())
+    losing = int((work["return_rate"] < 0).sum())
+    return {
+        "total_valuation": total_valuation,
+        "total_invested": total_invested,
+        "total_pl": total_pl,
+        "total_return_pct": total_return,
+        "stock_count": len(work),
+        "profitable_count": profitable,
+        "losing_count": losing,
+        "profitable_ratio": profitable / len(work) * 100 if len(work) else 0.0,
+        "best_stock": work.loc[work["return_rate"].idxmax(), "name"] if len(work) and work["return_rate"].notna().any() else None,
+        "worst_stock": work.loc[work["return_rate"].idxmin(), "name"] if len(work) and work["return_rate"].notna().any() else None,
+    }
