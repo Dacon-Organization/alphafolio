@@ -1,0 +1,24 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.pytest_cache/
+
+# Env
+.env
+.env.local
+*.env
+!.env.example
+
+# Data (raw downloads, but keep sample CSVs)
+data/raw/
+data/cache/
+
+# Streamlit
+.streamlit/secrets.toml
+
+# IDE
+.idea/
+.vscode/
+*.swp
+.DS_Store
