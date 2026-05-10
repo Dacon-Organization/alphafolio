@@ -4,11 +4,12 @@ enableCORS = false
 enableXsrfProtection = false
 
 [theme]
+# docs/DESIGN.md 토큰과 동기화 (2026-05-10)
 base = "dark"
-primaryColor = "#00C4A1"
-backgroundColor = "#0E1117"
-secondaryBackgroundColor = "#1C2333"
-textColor = "#FAFAFA"
+primaryColor = "#F04452"             # 한국 관습: 상승=빨강 (SEMANTIC.up)
+backgroundColor = "#0E1117"          # SURFACE.base
+secondaryBackgroundColor = "#161B22" # SURFACE.elevated (사이드바)
+textColor = "#F1F5F9"                # TEXT.primary
 font = "sans serif"
 
 [browser]
