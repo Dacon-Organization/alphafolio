@@ -75,15 +75,21 @@ def _fetch_kr_ohlcv(ticker: str, start: str, end: str) -> pd.DataFrame:
 def _fetch_us_ohlcv(ticker: str, start: str, end: str) -> pd.DataFrame:
     try:
         import yfinance as yf
-        df = yf.download(ticker, start=start, end=end, progress=False)
+        df = yf.download(ticker, start=start, end=end, progress=False, auto_adjust=True)
         if df.empty:
             return df
+        # yfinance 0.2.x 이후 MultiIndex 컬럼 대응 (Price, Ticker) → 단일 레벨로 flatten
+        if isinstance(df.columns, pd.MultiIndex):
+            df.columns = df.columns.get_level_values(0)
         df = df.reset_index().rename(columns={
             "Date": "date", "Open": "open", "High": "high",
-            "Low": "low", "Close": "close", "Volume": "volume"
+            "Low": "low", "Close": "close", "Volume": "volume",
+            "Datetime": "date",
         })
         df["ticker"] = ticker
-        return df[["date", "open", "high", "low", "close", "volume", "ticker"]]
+        cols = [c for c in ["date", "open", "high", "low", "close", "volume"] if c in df.columns]
+        df = df[cols + ["ticker"]]
+        return df
     except Exception as exc:
         print(f"  yfinance fail {ticker}: {exc}")
         return pd.DataFrame()

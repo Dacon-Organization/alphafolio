@@ -221,12 +221,16 @@ def detect_analysis_mode(df: pd.DataFrame) -> str:
         'trade_history_mode' — 거래내역만 (보유 없음)
     """
     has_holding = {"ticker", "quantity", "avg_price"} <= set(df.columns)
+    has_current_price = "current_price" in df.columns and df["current_price"].notna().any()
     has_timeseries = "date" in df.columns or "close" in df.columns
     has_trades = "trade_type" in df.columns or "trade_date" in df.columns
 
     if has_holding and has_timeseries and has_trades:
         return "full_mode"
     if has_holding and (has_timeseries or has_trades):
+        return "standard_mode"
+    # current_price가 있으면 수익률 계산 가능 → standard_mode로 격상
+    if has_holding and has_current_price:
         return "standard_mode"
     if has_holding:
         return "minimal_mode"
