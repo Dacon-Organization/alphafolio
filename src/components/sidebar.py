@@ -9,6 +9,29 @@ import streamlit as st
 ROOT = Path(__file__).resolve().parent.parent.parent
 DATA_DIR = ROOT / "data"
 
+
+def apply_filters(df: pd.DataFrame) -> pd.DataFrame:
+    """세션 필터(시장·섹터·수익률 범위)를 DataFrame에 적용."""
+    result = df.copy()
+
+    sel_markets = st.session_state.get("filter_markets")
+    if sel_markets is not None and "market" in result.columns:
+        result = result[result["market"].isin(sel_markets)]
+
+    sel_sectors = st.session_state.get("filter_sectors")
+    if sel_sectors is not None and "sector" in result.columns:
+        result = result[result["sector"].isin(sel_sectors)]
+
+    sel_return = st.session_state.get("filter_return_range")
+    if sel_return is not None and "return_rate" in result.columns:
+        r_min, r_max = sel_return
+        result = result[
+            result["return_rate"].isna()
+            | ((result["return_rate"] >= r_min) & (result["return_rate"] <= r_max))
+        ]
+
+    return result
+
 SAMPLE_OPTIONS = {
     "🎯 [기본] 한국+미국 풀 포트폴리오": "sample_full.csv",
     "🎯 [간소] 한국 보유 현황만": "sample_kr_basic.csv",
@@ -53,18 +76,45 @@ def render_sidebar(*, show_filters: bool = False) -> dict:
         if show_filters and st.session_state.get("df") is not None:
             st.divider()
             st.subheader("🔍 필터")
-            df = st.session_state.df
-            markets = sorted(df.get("market", pd.Series(["KR"])).dropna().unique())
+            df: pd.DataFrame = st.session_state.df
+
+            # 시장 필터
+            if "market" in df.columns:
+                markets = sorted(df["market"].dropna().unique().tolist())
+            else:
+                markets = ["KR"]
             sel_markets = st.multiselect("시장", markets, default=markets)
-            sel_sectors = []
-            if "sector" in df.columns:
-                sectors = sorted(df["sector"].dropna().unique())
-                sel_sectors = st.multiselect("섹터", sectors, default=sectors)
             st.session_state["filter_markets"] = sel_markets
+
+            # 섹터 필터 (섹터 2개 이상일 때만 표시)
+            sel_sectors: list[str] = []
+            if "sector" in df.columns:
+                sectors = sorted(df["sector"].dropna().unique().tolist())
+                if len(sectors) >= 2:
+                    sel_sectors = st.multiselect("섹터", sectors, default=sectors)
             st.session_state["filter_sectors"] = sel_sectors
+
+            # 수익률 범위 필터
+            if "return_rate" in df.columns and df["return_rate"].notna().any():
+                r_min = float(df["return_rate"].min())
+                r_max = float(df["return_rate"].max())
+                if r_min < r_max:
+                    prev = st.session_state.get("filter_return_range", (r_min, r_max))
+                    # 범위가 바뀐 데이터라면 prev 클램핑
+                    prev = (max(prev[0], r_min), min(prev[1], r_max))
+                    sel_return = st.slider(
+                        "수익률 범위 (%)",
+                        min_value=round(r_min, 1),
+                        max_value=round(r_max, 1),
+                        value=(round(prev[0], 1), round(prev[1], 1)),
+                        step=0.1,
+                        format="%.1f%%",
+                    )
+                    st.session_state["filter_return_range"] = sel_return
+
             if st.button("필터 초기화", use_container_width=True):
-                st.session_state["filter_markets"] = markets
-                st.session_state["filter_sectors"] = sorted(df.get("sector", pd.Series()).dropna().unique()) if "sector" in df.columns else []
+                for _k in ("filter_markets", "filter_sectors", "filter_return_range"):
+                    st.session_state.pop(_k, None)
                 st.rerun()
 
     return actions
