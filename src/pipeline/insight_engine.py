@@ -12,6 +12,7 @@ from typing import Any
 
 import pandas as pd
 
+from src.pipeline import skills_trace as trace
 from src.skills_loader import load_all_skills
 
 
@@ -26,6 +27,10 @@ def detect_patterns(df: pd.DataFrame, summary: dict) -> list[dict[str, Any]]:
     """
     cards: list[dict[str, Any]] = []
     rules = _skills().get("insight", {}).get("pattern-rules", {})
+
+    # Skills trace 기록 — 패턴 감지 및 카드 정렬 규칙 활용
+    trace.record("insight/pattern-rules", f"패턴 감지 ({len(df)}종목)")
+    trace.record("insight/display-rules", "인사이트 카드 정렬 규칙 적용")
 
     # 1) 집중 위험 — 단일 종목 > 30%
     top_weight = df["weight_pct"].max() if "weight_pct" in df.columns else 0
@@ -94,6 +99,8 @@ def detect_patterns(df: pd.DataFrame, summary: dict) -> list[dict[str, Any]]:
     )
     for c in cards:
         c["disclaimer"] = disclaimer
+    # 면책 자동 첨부 스킬 사용 기록
+    trace.record("insight/safety-disclaimer", "면책 자동 첨부")
 
     return _prioritize(cards)
 

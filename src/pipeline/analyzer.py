@@ -13,6 +13,9 @@ from __future__ import annotations
 import numpy as np
 import pandas as pd
 
+from src.pipeline import skills_trace as trace
+from src.pipeline.skills_trace import uses_skill
+
 TRADING_DAYS = 252
 
 
@@ -30,8 +33,10 @@ def compute_returns(df: pd.DataFrame) -> pd.DataFrame:
     if "avg_price" not in out.columns or "current_price" not in out.columns:
         out["return_rate"] = pd.NA
         return out
+    # avg_price=0 인 경우 division by zero 방지 → NaN 처리
+    valid_avg = out["avg_price"].replace(0, float("nan"))
     out["return_rate"] = (
-        (out["current_price"] - out["avg_price"]) / out["avg_price"] * 100
+        (out["current_price"] - out["avg_price"]) / valid_avg * 100
     )
     return out
 
@@ -54,6 +59,7 @@ def compute_weights(df: pd.DataFrame) -> pd.DataFrame:
     return out
 
 
+@uses_skill("analysis/basic-metrics")
 def analyze_basic(df: pd.DataFrame) -> pd.DataFrame:
     """기본 분석: 수익률 + 비중 적용."""
     return compute_weights(compute_returns(df))
@@ -243,6 +249,7 @@ def detect_analysis_mode(df: pd.DataFrame) -> str:
 # 집중도/익스포저 리스크 (M4) — 스냅샷 기반
 # ─────────────────────────────────────────────
 
+@uses_skill("analysis/portfolio-metrics")
 def concentration_risk(df: pd.DataFrame) -> dict:
     """집중도 리스크 메트릭. Spec: skills/analysis/portfolio-metrics.md#concentration
 
@@ -359,6 +366,7 @@ def cross_sectional_volatility(df: pd.DataFrame) -> float:
     return float(r.std(ddof=1))
 
 
+@uses_skill("analysis/portfolio-metrics")
 def portfolio_summary(df: pd.DataFrame) -> dict:
     """Spec: skills/analysis/portfolio-metrics.md#summary
 

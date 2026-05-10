@@ -22,6 +22,7 @@ from src.pipeline.analyzer import (
     portfolio_summary,
 )
 from src.pipeline.insight_engine import detect_patterns
+from src.pipeline.skills_trace import snapshot as skills_snapshot
 from src.pipeline.visualizer import select_chart
 from src.utils.formatting import format_currency, format_percent
 from src.utils.theme import inject_global_css
@@ -40,6 +41,53 @@ DISCLAIMER_LINES = [
     "외화 자산은 업로드 데이터의 환율을 그대로 사용했으며, 환산 손익은 별도 표기되지 않습니다.",
     "세금·수수료는 별도 표기가 없는 한 반영되지 않은 세전·수수료 전 기준입니다.",
 ]
+
+
+def _build_skills_section() -> str:
+    """Skills snapshot → 마크다운 섹션 문자열 반환."""
+    from pathlib import Path as _Path
+    from src.pipeline.skills_trace import snapshot as _snap
+
+    _SKILLS_ROOT = _Path(__file__).resolve().parent.parent / "skills"
+    _DOMAINS = ["parsing", "analysis", "viz", "insight", "report"]
+
+    usages = _snap()
+    if not usages:
+        return "\n## 📐 본 분석에 사용된 Skills\n\n> 분석 미실행 — Skills 데이터 없음\n"
+
+    # skills/ 디렉토리에서 전체 skill 목록 수집
+    all_skills: dict[str, str] = {}  # {path_key: stem}
+    try:
+        for domain_dir in sorted(_SKILLS_ROOT.iterdir()):
+            if not domain_dir.is_dir():
+                continue
+            domain = domain_dir.name
+            for md_file in sorted(domain_dir.glob("*.md")):
+                if md_file.stem.upper() == "INDEX":
+                    continue
+                all_skills[f"{domain}/{md_file.stem}"] = md_file.stem
+    except Exception:
+        pass
+
+    total = len(all_skills)
+    used_count = sum(1 for v in usages.values() if v > 0)
+
+    lines = [f"\n## 📐 본 분석에 사용된 Skills\n\n"]
+
+    for domain in _DOMAINS:
+        d_skills = {k: v for k, v in all_skills.items() if k.startswith(f"{domain}/")}
+        used_d = [k for k in d_skills if usages.get(k, 0) > 0]
+        lines.append(f"### {domain} ({len(used_d)}/{len(d_skills)})\n\n")
+        for key in sorted(d_skills.keys(), key=lambda k: -usages.get(k, 0)):
+            hit = usages.get(key, 0)
+            if hit > 0:
+                lines.append(f"- `{key}.md` — {hit}회\n")
+            else:
+                lines.append(f"- ~~`{key}.md`~~ (미사용)\n")
+        lines.append("\n")
+
+    lines.append(f"> 총 {total}개 Skills 중 **{used_count}개** 활용됨\n")
+    return "".join(lines)
 
 
 def _page_guard() -> pd.DataFrame:
@@ -174,6 +222,7 @@ def main() -> None:
 
     # ─── 헤더 + 다운로드 (우측 정렬) ────────────────────────────
     md_text = _build_markdown(df_filtered, summary, insights, conc, loss)
+    md_text += _build_skills_section()
     csv_text = df_filtered.to_csv(index=False, encoding="utf-8-sig")
     filename = st.session_state.get("filename", "(unknown)")
     now = datetime.now().strftime("%Y-%m-%d %H:%M")

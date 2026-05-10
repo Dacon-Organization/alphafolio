@@ -1,7 +1,7 @@
-"""공통 사이드바 — 입력 모드 라디오(홈 전용), 데이터 현황, 필터.
+"""공통 사이드바 — 데이터 현황, 필터.
 
 스펙: docs/phase4_dashboard_design.md §2 + docs/DESIGN.md
-- Spec-1 Task 10: 입력 모드 3종 (파일 업로드 / 샘플 / 직접 입력) 라디오 통합
+- Spec-1 Task 11: 데이터 입력 UI 제거 (메인 화면 탭으로 이동)
 - 데이터 현황은 모든 페이지에서, preset_indicator 카드 노출
 - 필터는 show_filters=True 일 때만
 """
@@ -13,12 +13,10 @@ from typing import Optional
 import pandas as pd
 import streamlit as st
 
-from src.components.manual_entry import render_manual_entry
 from src.components.preset_indicator import render_preset_card
-from src.components.upload_guide import render_upload_guide
+from src.components.skills_panel import render_skills_panel
 
-ROOT = Path(__file__).resolve().parent.parent.parent
-DATA_DIR = ROOT / "data"
+ROOT = Path(__file__).resolve().parent.parent.parent  # 프로젝트 루트 (참조용)
 
 
 def apply_filters(df: pd.DataFrame) -> pd.DataFrame:
@@ -43,12 +41,6 @@ def apply_filters(df: pd.DataFrame) -> pd.DataFrame:
 
     return result
 
-
-SAMPLE_OPTIONS = {
-    "🎯 [기본] 한국+미국 풀 포트폴리오": "sample_full.csv",
-    "🎯 [간소] 한국 보유 현황만": "sample_kr_basic.csv",
-    "🎯 [거래중심] 매매 내역만": "sample_trades.csv",
-}
 
 MODE_BADGES = {
     "full_mode": ("🟢", "전체 분석"),
@@ -76,38 +68,9 @@ def render_sidebar(*, show_filters: bool = False, home_mode: bool = False) -> di
     with st.sidebar:
         df_loaded = st.session_state.get("df") is not None
 
-        # ── 1. 입력 모드 라디오 (홈 전용, 데이터 미로드 시) ─────────
+        # ── 1. 홈 모드 안내 (데이터 미로드 시) ─────────────────────────
         if home_mode and not df_loaded:
-            st.subheader("📂 데이터 입력")
-            mode = st.radio(
-                "입력 방식",
-                options=["📁 파일 업로드", "🎯 샘플 데이터", "✏️ 직접 입력"],
-                horizontal=False,
-                key="input_mode",
-            )
-
-            if mode == "📁 파일 업로드":
-                render_upload_guide()
-                actions["uploaded"] = st.file_uploader(
-                    "CSV/XLSX/TSV 업로드",
-                    type=["csv", "xlsx", "xls", "tsv", "txt"],
-                    label_visibility="collapsed",
-                )
-
-            elif mode == "🎯 샘플 데이터":
-                choice = st.selectbox(
-                    "샘플 선택",
-                    options=["선택..."] + list(SAMPLE_OPTIONS.keys()),
-                )
-                if choice != "선택..." and st.button(
-                    "샘플 불러오기", use_container_width=True
-                ):
-                    actions["sample_path"] = DATA_DIR / SAMPLE_OPTIONS[choice]
-
-            elif mode == "✏️ 직접 입력":
-                manual_df = render_manual_entry()
-                if manual_df is not None and not manual_df.empty:
-                    actions["manual_df"] = manual_df
+            st.info("📋 메인 화면에서 데이터를 입력해 주세요.")
 
         # ── 2. 데이터 현황 (데이터 로드 후, 모든 페이지) ───────────
         elif df_loaded:
@@ -129,6 +92,10 @@ def render_sidebar(*, show_filters: bool = False, home_mode: bool = False) -> di
 
             if st.button("🔄 다른 데이터 업로드", use_container_width=True):
                 actions["reset"] = True
+
+            # ── Skills 패널 (데이터 로드 후, 분析 완료 시 즉시 표시) ──
+            st.divider()
+            render_skills_panel()
 
         # ── 3. 데이터 없는데 홈도 아니면 — 홈으로 안내 ───────────
         else:
@@ -180,3 +147,10 @@ def render_sidebar(*, show_filters: bool = False, home_mode: bool = False) -> di
                 st.rerun()
 
     return actions
+
+
+def render_sidebar_skills() -> None:
+    """Skills 패널만 사이드바에 렌더. _process_data() 이후 별도 호출용."""
+    with st.sidebar:
+        st.divider()
+        render_skills_panel()

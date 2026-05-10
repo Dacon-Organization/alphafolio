@@ -1,10 +1,11 @@
-"""🏠 AlphaFolio — 홈 (개요 대시보드).
+"""AlphaFolio — 홈 (개요 대시보드).
 
-스펙: docs/phase4_dashboard_design.md §3.1 + docs/DESIGN.md
 - B-01 fix: 마지막 main() 이중 호출 제거
 - B-02 fix: render_sidebar(home_mode=True)
 - Q8: 3-column 피처 그리드 제거 → 단일 hero
 - Q10: st.status 로딩 상태
+- Spec-1 Task 11: 데이터 입력 UI를 사이드바 → 메인 화면 탭 3종으로 이동
+- Spec-2: _process_data 이후 skills 패널 렌더 (타이밍 보장)
 """
 from __future__ import annotations
 
@@ -16,7 +17,9 @@ import streamlit as st
 from src.components.header import render_header
 from src.components.insight_cards import render_insight_cards
 from src.components.kpi_cards import render_kpi_cards
+from src.components.manual_entry import render_manual_entry
 from src.components.sidebar import render_sidebar
+from src.components.upload_guide import render_upload_guide
 from src.pipeline.analyzer import (
     analyze_basic,
     detect_analysis_mode,
@@ -25,9 +28,16 @@ from src.pipeline.analyzer import (
 from src.pipeline.insight_engine import detect_patterns
 from src.pipeline.parser import parse_uploaded
 from src.pipeline.visualizer import select_chart
-from src.utils.theme import hero, inject_global_css, uploader_box
+from src.utils.theme import hero, inject_global_css
 
 ROOT = Path(__file__).resolve().parent.parent
+DATA_DIR = ROOT / "data"
+
+SAMPLE_OPTIONS = {
+    "🎯 [기본] 한국+미국 풀 포트폴리오": "sample_full.csv",
+    "🎯 [간소] 한국 보유 현황만": "sample_kr_basic.csv",
+    "🎯 [거래중심] 매매 내역만": "sample_trades.csv",
+}
 
 st.set_page_config(
     page_title="AlphaFolio — 투자 대시보드",
@@ -38,29 +48,9 @@ st.set_page_config(
 inject_global_css()
 
 
-def _idle_landing() -> None:
-    """단일 강한 hero — 3-column 피처 그리드 제거 (AI 슬롭 #2 회피)."""
-    st.markdown(
-        hero("AlphaFolio", "증권사 CSV를 업로드하면 30초 만에 포트폴리오 인사이트를 받아보세요"),
-        unsafe_allow_html=True,
-    )
-    st.markdown(
-        uploader_box(
-            "📂",
-            "왼쪽 사이드바에서 데이터를 업로드하세요",
-            "증권사 CSV · 또는 샘플 데이터로 즉시 체험",
-        ),
-        unsafe_allow_html=True,
-    )
-
-
 @st.cache_data(show_spinner=False)
 def _parse_cached(path_str: str, filename: str):
-    """샘플/업로드 데이터 캐시 파싱 (재방문 시 즉시 응답).
-
-    Spec-1 Task 7: parse_uploaded 가 ParseResult 반환 → 호환을 위해
-    (df, meta_dict) 튜플로 변환해 cache (ParseResult 는 hashable 아님).
-    """
+    """샘플/업로드 데이터 캐시 파싱 (재방문 시 즉시 응답)."""
     result = parse_uploaded(Path(path_str), filename=filename)
     meta = {
         "preset": result.matched_preset,
@@ -78,7 +68,86 @@ def _process_data(df: pd.DataFrame) -> dict:
     return {"df": df, "summary": summary, "mode": mode, "insights": insights}
 
 
+def _idle_landing() -> None:
+    """메인 화면 데이터 입력 — 탭 3종."""
+    st.markdown(
+        hero(
+            "AlphaFolio",
+            "증권사 CSV를 업로드하거나 직접 종목을 입력하면 포트폴리오 인사이트를 받아보세요",
+        ),
+        unsafe_allow_html=True,
+    )
+
+    tab1, tab2, tab3 = st.tabs(["📁 파일 업로드", "🎯 샘플 데이터", "✏️ 직접 입력"])
+
+    with tab1:
+        render_upload_guide()
+        uploaded = st.file_uploader(
+            "CSV/XLSX/TSV 업로드",
+            type=["csv", "xlsx", "xls", "tsv", "txt"],
+            label_visibility="collapsed",
+        )
+        if uploaded is not None:
+            with st.status("포트폴리오 분석 중…", expanded=False) as s:
+                s.update(label="📄 파일 읽는 중")
+                result = parse_uploaded(uploaded, filename=uploaded.name)
+                st.session_state.df = result.df
+                st.session_state.filename = uploaded.name
+                st.session_state.parse_meta = {
+                    "preset": result.matched_preset,
+                    "columns": result.matched_columns,
+                    "warnings": list(result.warnings),
+                }
+                s.update(label="✅ 분析 준비 완료", state="complete")
+            st.rerun()
+
+    with tab2:
+        st.caption("실제 데이터처럼 구성된 샘플 포트폴리오로 즉시 체험해 보세요.")
+        choice = st.selectbox(
+            "샘플 선택",
+            options=["선택..."] + list(SAMPLE_OPTIONS.keys()),
+        )
+        if choice != "선택..." and st.button(
+            "🎯 샘플 불러오기", use_container_width=True, type="primary"
+        ):
+            sample_path = DATA_DIR / SAMPLE_OPTIONS[choice]
+            if sample_path.exists():
+                with st.status("샘플 데이터 로드 중…", expanded=False) as s:
+                    s.update(label="📄 파일 읽는 중")
+                    df_cached, meta_cached = _parse_cached(
+                        str(sample_path), sample_path.name
+                    )
+                    st.session_state.df = df_cached
+                    st.session_state.filename = sample_path.name
+                    st.session_state.parse_meta = meta_cached
+                    s.update(label="✅ 완료", state="complete")
+                st.rerun()
+            else:
+                st.error(f"샘플 파일을 찾을 수 없습니다: {sample_path.name}")
+
+    with tab3:
+        manual_df = render_manual_entry()
+        if manual_df is not None and not manual_df.empty:
+            st.session_state.df = manual_df
+            st.session_state.filename = "직접 입력"
+            st.session_state.parse_meta = {
+                "preset": None,
+                "columns": {},
+                "warnings": [],
+            }
+            st.session_state.pop("manual_entries", None)
+            st.rerun()
+
+
 def main() -> None:
+    # 데이터가 있으면 사이드바 렌더 전에 먼저 분석 — sidebar에서 mode/count/skills 즉시 표시
+    state: dict | None = None
+    if "df" in st.session_state and st.session_state.df is not None:
+        state = _process_data(st.session_state.df)
+        st.session_state.df = state["df"]
+        st.session_state.analysis_mode = state["mode"]
+        st.session_state.stock_count = len(state["df"])
+
     actions = render_sidebar(show_filters=False, home_mode=True)
 
     if actions["reset"]:
@@ -86,62 +155,16 @@ def main() -> None:
             del st.session_state[k]
         st.rerun()
 
-    # ── 데이터 로드 (Q10: 단계별 status) ──────────────────────────
-    if actions["uploaded"] is not None:
-        with st.status("포트폴리오 분석 중…", expanded=False) as s:
-            s.update(label="📄 파일 읽는 중")
-            result = parse_uploaded(actions["uploaded"], filename=actions["uploaded"].name)
-            st.session_state.df = result.df
-            st.session_state.filename = actions["uploaded"].name
-            st.session_state.parse_meta = {
-                "preset": result.matched_preset,
-                "columns": result.matched_columns,
-                "warnings": list(result.warnings),
-            }
-            s.update(label="✅ 분석 준비 완료", state="complete")
-    elif actions["sample_path"] is not None and actions["sample_path"].exists():
-        with st.status("샘플 데이터 로드 중…", expanded=False) as s:
-            s.update(label="📄 파일 읽는 중")
-            df_cached, meta_cached = _parse_cached(
-                str(actions["sample_path"]), actions["sample_path"].name
-            )
-            st.session_state.df = df_cached
-            st.session_state.filename = actions["sample_path"].name
-            st.session_state.parse_meta = meta_cached
-            s.update(label="✅ 분석 준비 완료", state="complete")
-    elif actions.get("manual_df") is not None:
-        # Spec-1 Task 10: 직접 입력 폼 → holdings DF
-        with st.status("직접 입력 데이터 분석 중…", expanded=False) as s:
-            s.update(label="📊 분석 준비 중")
-            st.session_state.df = actions["manual_df"]
-            st.session_state.filename = "직접 입력"
-            st.session_state.parse_meta = {
-                "preset": None,
-                "columns": {},
-                "warnings": [],
-            }
-            # 다음 rerun 부터 manual_entries 잔여물이 사이드바에 안 잡히게 비움
-            st.session_state.pop("manual_entries", None)
-            s.update(label="✅ 완료", state="complete")
-
-    if "df" not in st.session_state or st.session_state.df is None:
+    if state is None:
         _idle_landing()
         return
 
-    state = _process_data(st.session_state.df)
-    st.session_state.df = state["df"]
-    st.session_state.analysis_mode = state["mode"]
-    st.session_state.stock_count = len(state["df"])
-
-    # ── 헤더 + KPI ─────────────────────────────────────────────
     render_header(state["summary"], state["mode"])
     render_kpi_cards(state["summary"])
 
-    # ── 인사이트 ───────────────────────────────────────────────
     st.markdown("<h2 style='margin-top:32px;'>핵심 인사이트</h2>", unsafe_allow_html=True)
     render_insight_cards(state["insights"], max_display=3)
 
-    # ── 미니 차트 2개 ───────────────────────────────────────────
     st.markdown("<h2 style='margin-top:32px;'>한눈에 보기</h2>", unsafe_allow_html=True)
     col1, col2 = st.columns(2)
     with col1:

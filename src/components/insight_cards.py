@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import streamlit as st
 
+from src.components.skills_badge import skill_badge
 from src.utils.theme import insight_card
 
 
@@ -25,6 +26,8 @@ def render_insight_cards(cards: list[dict], max_display: int = 3) -> None:
             ),
             unsafe_allow_html=True,
         )
+        # 각 인사이트 카드 하단에 근거 스킬 뱃지 표시
+        skill_badge(["insight/pattern-rules", "insight/display-rules"], prefix="🔍")
 
     if len(cards) > max_display:
         with st.expander(f"인사이트 {len(cards) - max_display}개 더 보기"):

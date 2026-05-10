@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import streamlit as st
 
+from src.components.skills_badge import skill_badge
 from src.utils.formatting import format_currency, format_percent, kr_delta_class
 from src.utils.theme import badge, currency_span, kpi_card
 
@@ -60,3 +61,6 @@ def render_kpi_cards(summary: dict) -> None:
                 ),
                 unsafe_allow_html=True,
             )
+
+    # 카드 아래 근거 뱃지 (cols 밖, 한 줄로)
+    skill_badge(["analysis/basic-metrics", "analysis/portfolio-metrics"])
