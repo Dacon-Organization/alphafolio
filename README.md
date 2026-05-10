@@ -33,6 +33,8 @@
 2. **Skills 문서 (5개 도메인 30개 파일, PDF 변환 제출)** — 파싱/분석/시각화/인사이트/리포트 규칙 문서
 3. **웹 페이지 (배포 URL)** — Skills.md 기반 바이브코딩으로 구현한 Streamlit 대시보드
 
+> **라이브 데모**: [https://alphafolio.streamlit.app](https://alphafolio.streamlit.app) _(Streamlit Cloud 배포 예정 — 아래 배포 방법 참고)_
+
 ---
 
 ## 서비스 컨셉 — AlphaFolio
@@ -89,7 +91,22 @@ investment-dashboard-hackathon/
 │       ├── export-rules.md          ← PDF·CSV 내보내기 규칙
 │       └── error-handling.md        ← 에러·경고 처리 규칙
 ├── src/                             ← Streamlit 대시보드 소스코드
-├── data/                            ← 샘플/더미 데이터
+│   ├── main.py                      ← 홈 대시보드
+│   ├── pipeline/                    ← 파서·분석기·시각화·인사이트 엔진
+│   └── components/                  ← 사이드바·KPI카드·인사이트카드·헤더
+├── pages/                           ← Streamlit 멀티페이지
+│   ├── 1_📊_포트폴리오.py
+│   ├── 2_📈_성과분석.py
+│   ├── 3_⚠️_리스크.py
+│   ├── 4_📋_종목상세.py
+│   └── 5_📄_리포트.py
+├── scripts/
+│   └── generate_samples.py          ← 빌드타임 샘플 데이터 생성 (KRX+yfinance)
+├── data/
+│   └── sample_full.csv              ← 한국+미국 10종목 샘플 (커밋 포함)
+├── .streamlit/
+│   └── config.toml                  ← 다크 테마 + headless 배포 설정
+├── tests/                           ← pytest + E2E 스모크
 └── assets/                          ← 이미지, 아이콘 등 리소스
 ```
 
@@ -125,9 +142,10 @@ analysis/  → basic-metrics, portfolio-metrics, advanced-metrics
 
 | 영역 | 기술 | 선택 이유 |
 |------|------|-----------|
-| 프론트/대시보드 | Streamlit | 빠른 프로토타이핑, Python 단일 스택 |
-| 데이터 분석 | pandas, numpy | 투자 데이터 가공·지표 계산 표준 도구 |
-| 시각화 | Plotly, Altair | 인터랙티브 차트, Streamlit 네이티브 지원 |
+| 프론트/대시보드 | Streamlit ≥ 1.44 | 빠른 프로토타이핑, Python 단일 스택 |
+| 데이터 분석 | pandas ≥ 2.2, numpy ≥ 1.26 | 투자 데이터 가공·지표 계산 표준 도구 |
+| 시각화 | Plotly ≥ 5.22 | 인터랙티브 차트, Streamlit 네이티브 지원 |
+| 데이터 수집 | pykrx, yfinance | KRX 국내주식, Yahoo Finance 해외 ETF |
 | 배포 | Streamlit Cloud | 무료 배포, URL 즉시 공유 가능 |
 
 ---
@@ -148,14 +166,17 @@ analysis/  → basic-metrics, portfolio-metrics, advanced-metrics
 # 1) 의존성 설치
 pip install -r requirements.txt
 
-# 2) (선택) 샘플 데이터 생성 — 외부 API 키 필요
+# 2) (선택) 샘플 데이터 재생성 — KRX·yfinance 실제 가격 수집
+#    data/sample_full.csv 가 이미 커밋되어 있으므로 생략 가능
 python scripts/generate_samples.py --variant all
 
 # 3) Streamlit 실행
 streamlit run streamlit_app.py
 ```
 
-### 멀티페이지 구성 (M1 ~ M6 완료)
+> **샘플 데이터**: `data/sample_full.csv`는 한국 6종목(KRX 합성가) + 미국 ETF 4종목(yfinance 실가격)으로 구성된 10종목 샘플입니다. API 없이도 즉시 대시보드를 체험할 수 있습니다.
+
+### 멀티페이지 구성 (M1 ~ M8 완료)
 
 | # | 페이지 | 파일 | 모드 조건 |
 |---|---|---|---|
@@ -180,7 +201,27 @@ python tests/smoke_e2e.py
 
 ### Streamlit Cloud 배포
 
-1. GitHub 레포 연결 후 메인 파일을 `investment-dashboard-hackathon/streamlit_app.py`로 지정
-2. Python 버전 3.10+ 권장
-3. `requirements.txt` 자동 인식
-4. Secrets는 사용하지 않음 (런타임은 업로드 데이터만 처리)
+1. [share.streamlit.io](https://share.streamlit.io) 접속 → GitHub 계정 연결
+2. **Repository**: `mygithub05253/Dacon`
+3. **Branch**: `main`
+4. **Main file path**: `investment-dashboard-hackathon/streamlit_app.py`
+5. Python 버전 **3.10+** 선택
+6. `requirements.txt` 자동 인식 (Secrets 불필요 — 런타임은 업로드 데이터만 처리)
+7. 배포 완료 후 공개 URL을 이 README의 **라이브 데모** 링크에 업데이트
+
+> **참고**: `.streamlit/config.toml`에 다크 테마와 `headless = true`가 설정되어 있어 Cloud 환경에서도 동일한 UI로 동작합니다.
+
+---
+
+## QA 검증 결과 (M8)
+
+`data/sample_full.csv` 로드 후 Playwright 브라우저 QA 통과 확인:
+
+| 페이지 | 주요 검증 항목 | 결과 |
+|--------|--------------|------|
+| 🏠 홈 | KPI 카드(총 평가금액·수익률·종목 수), 인사이트 카드, 차트 2종 | ✅ |
+| 📊 포트폴리오 | 도넛 차트(종목별 비중), 비중 테이블 | ✅ |
+| 📈 성과분석 | 수익률 KPI(최고·최저·평균), 종목별 수익률 바 차트 | ✅ |
+| ⚠️ 리스크 | 집중도 바+누적선 차트, HHI 요약 테이블, 경고 카드 | ✅ |
+| 📋 종목상세 | 10종목 전체 테이블 (수익률·평가금액·비중 미니 바 포함) | ✅ |
+| 📄 리포트 | 도넛 + 섹터 Treemap + 수익률 바 차트 복합 렌더링 | ✅ |
