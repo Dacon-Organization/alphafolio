@@ -235,6 +235,126 @@ def detect_analysis_mode(df: pd.DataFrame) -> str:
     return "minimal_mode"
 
 
+# ─────────────────────────────────────────────
+# 집중도/익스포저 리스크 (M4) — 스냅샷 기반
+# ─────────────────────────────────────────────
+
+def concentration_risk(df: pd.DataFrame) -> dict:
+    """집중도 리스크 메트릭. Spec: skills/analysis/portfolio-metrics.md#concentration
+
+    HHI(허핀달 지수): sum(weight^2). 0~10000 (단위: weight_pct 기준).
+    - HHI < 1500 → 분산 양호
+    - 1500~2500 → 보통
+    - >= 2500 → 집중 위험
+
+    Top1/Top3/Top5 비중과 섹터 HHI도 함께 산출.
+    """
+    work = df.dropna(subset=["weight_pct"]) if "weight_pct" in df.columns else pd.DataFrame()
+    if work.empty:
+        return {
+            "hhi": float("nan"),
+            "hhi_level": "N/A",
+            "top1_pct": 0.0,
+            "top3_pct": 0.0,
+            "top5_pct": 0.0,
+            "top1_name": None,
+            "sector_hhi": float("nan"),
+            "sector_top_pct": 0.0,
+            "sector_top_name": None,
+            "stock_count": 0,
+        }
+
+    weights = work["weight_pct"].astype(float)
+    hhi = float((weights ** 2).sum())
+    if hhi < 1500:
+        level = "분산 양호"
+    elif hhi < 2500:
+        level = "보통"
+    else:
+        level = "집중 위험"
+
+    sorted_w = work.sort_values("weight_pct", ascending=False)
+    top1 = float(sorted_w["weight_pct"].head(1).sum())
+    top3 = float(sorted_w["weight_pct"].head(3).sum())
+    top5 = float(sorted_w["weight_pct"].head(5).sum())
+    top1_name = str(sorted_w.iloc[0].get("name", "")) if len(sorted_w) else None
+
+    sector_hhi = float("nan")
+    sector_top_pct = 0.0
+    sector_top_name = None
+    if "sector" in work.columns and work["sector"].notna().any():
+        sec = work.dropna(subset=["sector"]).groupby("sector")["weight_pct"].sum()
+        if len(sec) > 0:
+            sector_hhi = float((sec ** 2).sum())
+            sector_top_pct = float(sec.max())
+            sector_top_name = str(sec.idxmax())
+
+    return {
+        "hhi": hhi,
+        "hhi_level": level,
+        "top1_pct": top1,
+        "top3_pct": top3,
+        "top5_pct": top5,
+        "top1_name": top1_name,
+        "sector_hhi": sector_hhi,
+        "sector_top_pct": sector_top_pct,
+        "sector_top_name": sector_top_name,
+        "stock_count": len(work),
+    }
+
+
+def loss_exposure(df: pd.DataFrame) -> dict:
+    """손실 익스포저. 손실 종목 수·손실액 합계·최대 단일 손실.
+
+    Spec: skills/analysis/portfolio-metrics.md#loss_exposure
+    """
+    if "return_rate" not in df.columns or "valuation" not in df.columns:
+        return {"loss_count": 0, "loss_value": 0.0, "loss_weight_pct": 0.0,
+                "worst_loss_pct": 0.0, "worst_loss_name": None}
+
+    work = df.dropna(subset=["return_rate"]).copy()
+    if work.empty:
+        return {"loss_count": 0, "loss_value": 0.0, "loss_weight_pct": 0.0,
+                "worst_loss_pct": 0.0, "worst_loss_name": None}
+
+    if "avg_price" in work.columns and "quantity" in work.columns:
+        work["pl"] = work["valuation"] - work["quantity"].astype(float) * work["avg_price"]
+    else:
+        work["pl"] = work["valuation"] * work["return_rate"] / 100.0
+
+    losers = work[work["return_rate"] < 0]
+    loss_value = float(losers["pl"].sum()) if len(losers) else 0.0
+    loss_weight = float(losers["weight_pct"].sum()) if "weight_pct" in losers.columns else 0.0
+
+    worst_loss_pct = 0.0
+    worst_loss_name = None
+    if len(losers):
+        worst_idx = losers["return_rate"].idxmin()
+        worst_loss_pct = float(losers.loc[worst_idx, "return_rate"])
+        worst_loss_name = str(losers.loc[worst_idx].get("name", ""))
+
+    return {
+        "loss_count": int(len(losers)),
+        "loss_value": loss_value,
+        "loss_weight_pct": loss_weight,
+        "worst_loss_pct": worst_loss_pct,
+        "worst_loss_name": worst_loss_name,
+    }
+
+
+def cross_sectional_volatility(df: pd.DataFrame) -> float:
+    """종목 간 수익률 단면 표준편차 (분산도 지표).
+
+    시계열이 없을 때 근사 변동성 지표로 사용.
+    """
+    if "return_rate" not in df.columns:
+        return float("nan")
+    r = df["return_rate"].dropna()
+    if len(r) < 2:
+        return float("nan")
+    return float(r.std(ddof=1))
+
+
 def portfolio_summary(df: pd.DataFrame) -> dict:
     """Spec: skills/analysis/portfolio-metrics.md#summary
 

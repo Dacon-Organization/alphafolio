@@ -239,6 +239,127 @@ def bar_market_comparison(df: pd.DataFrame) -> go.Figure | None:
     return fig
 
 
+def risk_return_scatter(df: pd.DataFrame) -> go.Figure | None:
+    """리스크 vs 수익률 산점도 (x=비중, y=수익률, size=평가금액).
+
+    Spec: skills/viz/chart-selection.md#risk_return.scatter
+    스냅샷 데이터에서는 비중을 리스크 축의 근사로 사용 (집중도가 곧 리스크).
+    """
+    required = {"return_rate", "weight_pct", "valuation"}
+    if not required <= set(df.columns):
+        return None
+    work = df.dropna(subset=["return_rate", "weight_pct"]).copy()
+    if len(work) < 3:
+        return None
+
+    avg_ret = work["return_rate"].mean()
+    avg_w = work["weight_pct"].mean()
+
+    colors = [COLORS["success"] if r >= 0 else COLORS["danger"] for r in work["return_rate"]]
+    fig = go.Figure(go.Scatter(
+        x=work["weight_pct"],
+        y=work["return_rate"],
+        mode="markers+text",
+        marker=dict(
+            size=(work["valuation"] / work["valuation"].max() * 40 + 8).clip(8, 60),
+            color=colors,
+            line=dict(width=1, color="#222"),
+            opacity=0.85,
+        ),
+        text=work["name"] if "name" in work.columns else None,
+        textposition="top center",
+        textfont=dict(size=10, color="#FAFAFA"),
+        hovertemplate=(
+            "<b>%{text}</b><br>비중: %{x:.1f}%<br>수익률: %{y:+.1f}%<extra></extra>"
+        ),
+    ))
+    fig.add_hline(y=avg_ret, line_dash="dot", line_color="#888",
+                  annotation_text=f"평균 수익 {avg_ret:+.1f}%", annotation_position="top right")
+    fig.add_vline(x=avg_w, line_dash="dot", line_color="#888",
+                  annotation_text=f"평균 비중 {avg_w:.1f}%", annotation_position="top right")
+    fig.update_layout(
+        margin=dict(t=30, b=20, l=20, r=20),
+        paper_bgcolor=COLORS["bg"], plot_bgcolor=COLORS["bg"],
+        font_color="#FAFAFA",
+        xaxis_title="비중 (%) — 집중도 리스크",
+        yaxis_title="수익률 (%)",
+        showlegend=False,
+    )
+    return fig
+
+
+def concentration_bar(df: pd.DataFrame, top_n: int = 10) -> go.Figure | None:
+    """Top-N 종목 비중 누적 바.
+
+    Spec: skills/viz/chart-selection.md#concentration.bar
+    """
+    if "weight_pct" not in df.columns:
+        return None
+    work = df.dropna(subset=["weight_pct"]).sort_values("weight_pct", ascending=False).head(top_n)
+    if work.empty:
+        return None
+
+    cum = work["weight_pct"].cumsum()
+    colors = [
+        COLORS["danger"] if w >= 20 else (COLORS["warning"] if w >= 10 else COLORS["primary"])
+        for w in work["weight_pct"]
+    ]
+
+    fig = go.Figure()
+    fig.add_trace(go.Bar(
+        x=work["name"],
+        y=work["weight_pct"],
+        marker_color=colors,
+        text=[f"{w:.1f}%" for w in work["weight_pct"]],
+        textposition="outside",
+        name="비중",
+    ))
+    fig.add_trace(go.Scatter(
+        x=work["name"],
+        y=cum,
+        mode="lines+markers",
+        line=dict(color=COLORS["success"], width=2),
+        marker=dict(size=6),
+        name="누적 비중",
+        yaxis="y2",
+    ))
+    fig.update_layout(
+        margin=dict(t=40, b=20, l=20, r=20),
+        paper_bgcolor=COLORS["bg"], plot_bgcolor=COLORS["bg"],
+        font_color="#FAFAFA",
+        xaxis_title="",
+        yaxis=dict(title="비중 (%)"),
+        yaxis2=dict(title="누적 (%)", overlaying="y", side="right", range=[0, 100]),
+        legend=dict(orientation="h", y=1.1),
+    )
+    return fig
+
+
+def correlation_heatmap(corr_df: pd.DataFrame) -> go.Figure | None:
+    """상관계수 히트맵.
+
+    Spec: skills/viz/chart-selection.md#correlation.heatmap
+    """
+    if corr_df is None or corr_df.empty or corr_df.shape[0] < 2:
+        return None
+    fig = go.Figure(go.Heatmap(
+        z=corr_df.values,
+        x=corr_df.columns.tolist(),
+        y=corr_df.index.tolist(),
+        colorscale="RdYlGn_r",
+        zmin=-1, zmax=1,
+        text=[[f"{v:.2f}" for v in row] for row in corr_df.values],
+        texttemplate="%{text}",
+        hovertemplate="%{y} vs %{x}: %{z:.2f}<extra></extra>",
+    ))
+    fig.update_layout(
+        margin=dict(t=20, b=40, l=40, r=20),
+        paper_bgcolor=COLORS["bg"], plot_bgcolor=COLORS["bg"],
+        font_color="#FAFAFA",
+    )
+    return fig
+
+
 def select_chart(chart_id: str, df: pd.DataFrame) -> go.Figure | None:
     """Spec: skills/viz/chart-selection.md — id 기반 디스패치."""
     dispatch = {
@@ -249,6 +370,8 @@ def select_chart(chart_id: str, df: pd.DataFrame) -> go.Figure | None:
         "sector_returns.grouped_bar": grouped_bar_sector_returns,
         "profit_contribution.waterfall": waterfall_profit_contribution,
         "market_comparison.bar": bar_market_comparison,
+        "risk_return.scatter": risk_return_scatter,
+        "concentration.bar": concentration_bar,
     }
     fn = dispatch.get(chart_id)
     if fn is None:
