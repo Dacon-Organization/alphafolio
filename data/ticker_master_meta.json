@@ -1,0 +1,15 @@
+{
+  "built_at": "2026-05-10T16:45:12.157620",
+  "variants_run": [
+    "kr",
+    "us"
+  ],
+  "last_op_counts": {
+    "us": 10
+  },
+  "counts_by_market": {
+    "KR": 2768,
+    "US": 10
+  },
+  "limit": null
+}

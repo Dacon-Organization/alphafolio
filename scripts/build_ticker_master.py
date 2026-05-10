@@ -12,6 +12,7 @@ import argparse
 import json
 import os
 import sqlite3
+import time
 from datetime import datetime
 from pathlib import Path
 
@@ -41,6 +42,21 @@ SEED_KR: list[tuple[str, str]] = [
     ("003670", "포스코퓨처엠"),
     ("066570", "LG전자"),
     ("015760", "한국전력"),
+]
+
+# US 화이트리스트 — Spec-1 직접 입력 폼이 자동완성으로 노출할 대표 종목
+# 평가자 시연 시 KR/US 둘 다 선택 가능하도록 ETF 4종 + 빅테크/대표주 6종
+US_WHITELIST: list[tuple[str, str, str]] = [
+    ("SPY", "SPDR S&P 500 ETF", "ETF"),
+    ("QQQ", "Invesco QQQ Trust", "ETF"),
+    ("VTI", "Vanguard Total Stock", "ETF"),
+    ("SCHD", "Schwab US Dividend ETF", "ETF"),
+    ("AAPL", "Apple Inc.", "Tech"),
+    ("MSFT", "Microsoft Corp.", "Tech"),
+    ("NVDA", "NVIDIA Corp.", "Tech"),
+    ("GOOGL", "Alphabet Inc.", "Tech"),
+    ("AMZN", "Amazon.com Inc.", "Consumer"),
+    ("TSLA", "Tesla Inc.", "Auto"),
 ]
 
 SCHEMA = """
@@ -146,6 +162,77 @@ def build_kr_master(db_path: Path, limit: int | None = None) -> int:
     return added
 
 
+def build_us_whitelist(db_path: Path) -> int:
+    """US 대표 종목 화이트리스트 삽입. yfinance 호출 없이 즉시."""
+    con = _open_db(db_path)
+    now = datetime.now().isoformat()
+    for ticker, name, sector in US_WHITELIST:
+        con.execute(
+            "INSERT OR REPLACE INTO tickers "
+            "(ticker, name, market, sector, currency, updated_at) "
+            "VALUES (?, ?, 'US', ?, 'USD', ?)",
+            (ticker, name, sector, now),
+        )
+    con.commit()
+    n = con.execute("SELECT COUNT(*) FROM tickers WHERE market='US'").fetchone()[0]
+    con.close()
+    return n
+
+
+def enrich_with_dart(db_path: Path, limit: int | None = None) -> int:
+    """OpenDartReader 로 KR 종목의 결산월/업종 코드 보강.
+
+    DART API 분당 ~1000 호출 제한 → 종목당 0.07초 sleep.
+    DART_API_KEY 또는 OpenDartReader 미설치 시 0 반환 (스킵).
+    """
+    _load_env()
+    try:
+        import OpenDartReader  # noqa: N814
+    except ImportError:
+        print("⚠️  OpenDartReader 미설치 — DART 보강 스킵")
+        return 0
+
+    api_key = os.environ.get("DART_API_KEY")
+    if not api_key or api_key.startswith("your_"):
+        print("⚠️  DART_API_KEY 미설정 — DART 보강 스킵")
+        return 0
+
+    dart = OpenDartReader(api_key)
+    con = _open_db(db_path)
+    tickers = [
+        r[0] for r in con.execute("SELECT ticker FROM tickers WHERE market='KR'")
+    ]
+    if limit:
+        tickers = tickers[:limit]
+
+    enriched = 0
+    skipped = 0
+    for t in tickers:
+        try:
+            corp = dart.company(t)
+            if corp is None or (hasattr(corp, "empty") and corp.empty):
+                skipped += 1
+                continue
+            row = corp.iloc[0] if hasattr(corp, "iloc") else corp
+            fiscal_month = int(row.get("acc_mt", 12) or 12)
+            industry_code = str(row.get("induty_code", "") or "")
+            con.execute(
+                "UPDATE tickers SET fiscal_month=?, industry_code=? WHERE ticker=?",
+                (fiscal_month, industry_code, t),
+            )
+            enriched += 1
+            time.sleep(0.07)
+        except Exception as e:
+            skipped += 1
+            if skipped <= 5:  # 처음 5건만 로그
+                print(f"  DART skip {t}: {type(e).__name__}")
+
+    con.commit()
+    con.close()
+    print(f"  DART 보강: {enriched}종목 성공 / {skipped}종목 스킵")
+    return enriched
+
+
 def main() -> None:
     parser = argparse.ArgumentParser()
     parser.add_argument("--variant", choices=["kr", "us", "dart", "all"], default="all")
@@ -155,19 +242,53 @@ def main() -> None:
     DATA_DIR.mkdir(exist_ok=True)
     db_path = DATA_DIR / "ticker_master.sqlite"
 
-    variants_run = []
+    variants_run: list[str] = []
+    op_counts: dict[str, int] = {}
     if args.variant in ("kr", "all"):
         n = build_kr_master(db_path, limit=args.limit)
         print(f"✅ KR: {n}종목")
         variants_run.append("kr")
+        op_counts["kr"] = n
+    if args.variant in ("us", "all"):
+        n = build_us_whitelist(db_path)
+        print(f"✅ US: {n}종목")
+        variants_run.append("us")
+        op_counts["us"] = n
+    if args.variant in ("dart", "all"):
+        n = enrich_with_dart(db_path, limit=args.limit)
+        print(f"✅ DART 보강: {n}종목")
+        variants_run.append("dart")
+        op_counts["dart_enriched"] = n
 
-    # us / dart 는 후속 task 에서 추가
+    # 메타 누적: 기존 메타가 있으면 variants 합집합 + 마지막 카운트는 sqlite 직접 조회
+    meta_path = DATA_DIR / "ticker_master_meta.json"
+    existing: dict = {}
+    if meta_path.exists():
+        try:
+            existing = json.loads(meta_path.read_text(encoding="utf-8"))
+        except Exception:
+            existing = {}
+    prev_variants = existing.get("variants_run", []) if isinstance(existing, dict) else []
+    merged_variants = sorted(set(prev_variants + variants_run))
+
+    # 항상 sqlite 에서 직접 시장별 카운트 (분리 호출 후에도 정확)
+    counts_by_market: dict[str, int] = {}
+    if db_path.exists():
+        con = sqlite3.connect(db_path)
+        for market, c in con.execute(
+            "SELECT market, COUNT(*) FROM tickers GROUP BY market"
+        ):
+            counts_by_market[market] = c
+        con.close()
+
     meta = {
         "built_at": datetime.now().isoformat(),
-        "variants_run": variants_run,
+        "variants_run": merged_variants,
+        "last_op_counts": op_counts,
+        "counts_by_market": counts_by_market,
         "limit": args.limit,
     }
-    (DATA_DIR / "ticker_master_meta.json").write_text(
+    meta_path.write_text(
         json.dumps(meta, ensure_ascii=False, indent=2),
         encoding="utf-8",
     )
