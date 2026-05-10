@@ -109,6 +109,20 @@ def main() -> None:
             st.session_state.filename = actions["sample_path"].name
             st.session_state.parse_meta = meta_cached
             s.update(label="✅ 분석 준비 완료", state="complete")
+    elif actions.get("manual_df") is not None:
+        # Spec-1 Task 10: 직접 입력 폼 → holdings DF
+        with st.status("직접 입력 데이터 분석 중…", expanded=False) as s:
+            s.update(label="📊 분석 준비 중")
+            st.session_state.df = actions["manual_df"]
+            st.session_state.filename = "직접 입력"
+            st.session_state.parse_meta = {
+                "preset": None,
+                "columns": {},
+                "warnings": [],
+            }
+            # 다음 rerun 부터 manual_entries 잔여물이 사이드바에 안 잡히게 비움
+            st.session_state.pop("manual_entries", None)
+            s.update(label="✅ 완료", state="complete")
 
     if "df" not in st.session_state or st.session_state.df is None:
         _idle_landing()
