@@ -1,0 +1,252 @@
+"""⚠️ 리스크 분석 페이지.
+
+Spec: docs/phase4_dashboard_design.md#3.4 리스크
+"""
+from __future__ import annotations
+
+import sys
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+
+import pandas as pd
+import streamlit as st
+
+from src.components.sidebar import apply_filters, render_sidebar
+from src.pipeline.analyzer import (
+    analyze_basic,
+    concentration_risk,
+    cross_sectional_volatility,
+    loss_exposure,
+)
+from src.pipeline.visualizer import select_chart
+from src.utils.formatting import format_currency
+
+st.set_page_config(
+    page_title="AlphaFolio — 리스크",
+    page_icon="⚠️",
+    layout="wide",
+    initial_sidebar_state="expanded",
+)
+
+
+def _page_guard() -> pd.DataFrame:
+    """데이터 없으면 홈으로 유도하고 st.stop()."""
+    if st.session_state.get("df") is None:
+        st.warning("먼저 🏠 홈에서 데이터를 업로드해 주세요.")
+        st.page_link("streamlit_app.py", label="🏠 홈으로 이동", icon="🏠")
+        st.stop()
+    return st.session_state.df
+
+
+def _hhi_color(hhi: float) -> str:
+    """HHI 수준에 따른 색상 이모지."""
+    if pd.isna(hhi):
+        return "⚪"
+    if hhi < 1500:
+        return "🟢"
+    if hhi < 2500:
+        return "🟡"
+    return "🔴"
+
+
+def _risk_metric_cards(df: pd.DataFrame) -> None:
+    """집중도·손실 리스크 KPI 카드 (4-카드)."""
+    conc = concentration_risk(df)
+    loss = loss_exposure(df)
+    cs_vol = cross_sectional_volatility(df)
+
+    c1, c2, c3, c4 = st.columns(4)
+
+    c1.metric(
+        f"{_hhi_color(conc['hhi'])} 집중도 (HHI)",
+        f"{conc['hhi']:.0f}" if not pd.isna(conc["hhi"]) else "N/A",
+        delta=conc["hhi_level"],
+        delta_color="off",
+        help="허핀달 지수. <1500 분산 양호 / 1500~2500 보통 / ≥2500 집중 위험",
+    )
+
+    top1_label = conc["top1_name"] or "-"
+    c2.metric(
+        "Top1 비중",
+        f"{conc['top1_pct']:.1f}%",
+        delta=top1_label,
+        delta_color="off",
+        help="단일 종목 최대 비중. 일반적으로 20% 초과 시 집중 위험.",
+    )
+
+    c3.metric(
+        "손실 종목",
+        f"{loss['loss_count']}개",
+        delta=f"{loss['loss_weight_pct']:.1f}% 비중" if loss["loss_count"] else None,
+        delta_color="inverse" if loss["loss_count"] else "off",
+        help="현재 평가 손실 중인 종목 수와 그 비중 합계.",
+    )
+
+    c4.metric(
+        "단면 변동성",
+        f"{cs_vol:.1f}%p" if not pd.isna(cs_vol) else "N/A",
+        help="종목별 수익률의 표준편차. 클수록 종목 간 성과 편차가 큼.",
+    )
+
+
+def _disclaimer() -> None:
+    """리스크 면책."""
+    st.caption(
+        "ℹ️ 본 페이지의 리스크 지표는 현재 시점 보유 데이터의 통계 요약이며, "
+        "미래 손실을 예측·보장하지 않습니다. 투자 판단의 보조 자료로만 활용하세요."
+    )
+
+
+def main() -> None:
+    actions = render_sidebar(show_filters=True)
+
+    if actions["reset"]:
+        for k in list(st.session_state.keys()):
+            del st.session_state[k]
+        st.rerun()
+
+    df_raw = _page_guard()
+    mode = st.session_state.get("analysis_mode", "minimal_mode")
+
+    # 거래 내역만 있는 모드 → 보유 현황 없으므로 분석 불가
+    if mode == "trade_history_mode":
+        st.info(
+            "⚠️ 리스크 분석은 **보유 현황 데이터**가 필요합니다.\n\n"
+            "거래 내역만으로는 현재 포트폴리오 리스크를 측정할 수 없습니다."
+        )
+        return
+
+    df = analyze_basic(df_raw)
+    df_filtered = apply_filters(df)
+
+    if df_filtered.empty:
+        st.warning("선택한 필터 조건에 맞는 종목이 없습니다.")
+        if st.button("🔄 필터 초기화", use_container_width=True):
+            for k in ("filter_markets", "filter_sectors", "filter_return_range"):
+                st.session_state.pop(k, None)
+            st.rerun()
+        return
+
+    st.title("⚠️ 리스크 분석")
+    st.caption("포트폴리오의 집중도·손실 익스포저·변동성 리스크를 측정합니다.")
+
+    # ─── 1. 리스크 지표 카드 ──────────────────────────────────────
+    _risk_metric_cards(df_filtered)
+    st.divider()
+
+    # ─── 2. 집중도 리스크 ────────────────────────────────────────
+    st.subheader("집중도 리스크")
+    col_l, col_r = st.columns([3, 2])
+
+    with col_l:
+        fig = select_chart("concentration.bar", df_filtered)
+        if fig:
+            st.plotly_chart(fig, use_container_width=True, config={"displayModeBar": False})
+            st.caption(
+                "* 단일 종목 비중 ≥20% 🔴, 10~20% 🟡, <10% 🔵 — 누적선이 가파를수록 집중 위험"
+            )
+        else:
+            st.info("집중도 차트를 표시할 수 없습니다.")
+
+    with col_r:
+        conc = concentration_risk(df_filtered)
+        st.markdown("**집중도 요약**")
+        summary_rows = [
+            ("Top1 비중", f"{conc['top1_pct']:.1f}%"),
+            ("Top3 비중", f"{conc['top3_pct']:.1f}%"),
+            ("Top5 비중", f"{conc['top5_pct']:.1f}%"),
+            ("종목 수", f"{conc['stock_count']}개"),
+        ]
+        if not pd.isna(conc["sector_hhi"]):
+            summary_rows.append(("섹터 HHI", f"{conc['sector_hhi']:.0f}"))
+            summary_rows.append((
+                f"최대 섹터 ({conc['sector_top_name']})",
+                f"{conc['sector_top_pct']:.1f}%",
+            ))
+        tbl = pd.DataFrame(summary_rows, columns=["항목", "값"])
+        st.dataframe(tbl, use_container_width=True, hide_index=True)
+
+        # 자동 해석
+        if conc["hhi"] >= 2500:
+            st.warning(
+                f"🔴 HHI {conc['hhi']:.0f} — 특정 종목/섹터에 집중되어 있습니다. "
+                "분산을 검토해 보세요."
+            )
+        elif conc["hhi"] >= 1500:
+            st.info(f"🟡 HHI {conc['hhi']:.0f} — 보통 수준의 집중도입니다.")
+        elif not pd.isna(conc["hhi"]):
+            st.success(f"🟢 HHI {conc['hhi']:.0f} — 분산이 양호합니다.")
+
+    st.divider()
+
+    # ─── 3. 리스크 vs 수익률 (산점도) ─────────────────────────────
+    if len(df_filtered) >= 3:
+        st.subheader("리스크 vs 수익률")
+        fig = select_chart("risk_return.scatter", df_filtered)
+        if fig:
+            st.plotly_chart(fig, use_container_width=True, config={"displayModeBar": False})
+            st.caption(
+                "* x축: 비중(집중도 리스크), y축: 수익률 — "
+                "**우상단**(고비중·고수익)과 **우하단**(고비중·손실) 종목을 주의해서 보세요. "
+                "버블 크기 = 평가금액"
+            )
+        else:
+            st.info("산점도를 표시하기에 데이터가 부족합니다.")
+        st.divider()
+
+    # ─── 4. 손실 익스포저 상세 ───────────────────────────────────
+    if "return_rate" in df_filtered.columns:
+        loss = loss_exposure(df_filtered)
+        if loss["loss_count"] > 0:
+            st.subheader("손실 익스포저")
+            l1, l2, l3 = st.columns(3)
+            l1.metric("손실 종목 수", f"{loss['loss_count']}개")
+            l2.metric("손실 합계", format_currency(loss["loss_value"]))
+            worst_label = loss["worst_loss_name"] or "-"
+            l3.metric(
+                "최대 단일 손실",
+                f"{loss['worst_loss_pct']:+.1f}%",
+                delta=worst_label,
+                delta_color="off",
+            )
+
+            losers = (
+                df_filtered[df_filtered["return_rate"] < 0]
+                .sort_values("return_rate")
+                .head(10)
+                [["name", "weight_pct", "return_rate", "valuation"]]
+                .copy()
+            )
+            losers["weight_pct"] = losers["weight_pct"].round(1)
+            losers["return_rate"] = losers["return_rate"].apply(lambda x: f"{x:+.1f}%")
+            losers["valuation"] = losers["valuation"].apply(format_currency)
+            losers.columns = ["종목명", "비중(%)", "수익률", "평가금액"]
+            losers.index = range(1, len(losers) + 1)
+            with st.expander(f"📉 손실 종목 Top {len(losers)}", expanded=False):
+                st.dataframe(losers, use_container_width=True)
+            st.divider()
+
+    # ─── 5. 시계열 기반 고급 지표 (full_mode 전용) ───────────────
+    if mode == "full_mode":
+        st.subheader("고급 리스크 지표")
+        st.info(
+            "📊 시계열 기반 샤프/MDD/베타 지표는 데이터 시계열 컬럼이 감지되면 활성화됩니다. "
+            "(현재 단순 스냅샷 분석으로 동작 중)"
+        )
+        st.divider()
+    elif mode != "trade_history_mode":
+        with st.expander("ℹ️ 더 정밀한 리스크 분석을 보고 싶다면", expanded=False):
+            st.markdown(
+                "- **샤프 비율 / 최대 낙폭(MDD) / 베타** 등 시계열 지표는 "
+                "**일별 종가 데이터**가 포함된 데이터 업로드 시 자동 활성화됩니다.\n"
+                "- 거래 내역(trade_date, trade_type)이 있다면 **회전율·평균 보유일** 분석도 함께 제공됩니다."
+            )
+
+    _disclaimer()
+
+
+if __name__ == "__main__":
+    main()
+else:
+    main()
