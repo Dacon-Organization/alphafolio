@@ -14,6 +14,9 @@ __pycache__/
 data/raw/
 data/cache/
 
+# Build logs (Spec-1 ticker_master)
+ticker_master_build*.log
+
 # Streamlit
 .streamlit/secrets.toml
 

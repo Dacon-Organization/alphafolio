@@ -54,3 +54,38 @@ def test_seed_fallback_when_pykrx_fails(tmp_path, monkeypatch):
     names = [r[0] for r in con.execute("SELECT name FROM tickers ORDER BY ticker")]
     con.close()
     assert "삼성전자" in names, f"시드 fallback 실패: {names}"
+
+
+def test_us_whitelist(tmp_path):
+    """US 화이트리스트 — ETF 4종 포함 최소 10종이 USD 통화로 적재된다."""
+    from scripts.build_ticker_master import build_us_whitelist
+
+    db_path = tmp_path / "us.sqlite"
+    n = build_us_whitelist(db_path)
+    assert n >= 10
+
+    con = sqlite3.connect(db_path)
+    rows = con.execute(
+        "SELECT ticker, sector, currency FROM tickers WHERE market='US'"
+    ).fetchall()
+    con.close()
+
+    tickers = {r[0] for r in rows}
+    # 시연용 주요 ETF 4종은 반드시 포함
+    assert {"SPY", "QQQ", "VTI", "SCHD"} <= tickers
+    # 모든 행이 USD 통화
+    assert all(r[2] == "USD" for r in rows)
+
+
+def test_enrich_with_dart_skips_when_key_missing(tmp_path, monkeypatch):
+    """DART_API_KEY 미설정 시 enrich_with_dart 는 0을 반환하고 스킵."""
+    import scripts.build_ticker_master as bm
+
+    # 환경 변수 제거 + load_dotenv 무력화 (테스트 격리)
+    monkeypatch.delenv("DART_API_KEY", raising=False)
+    monkeypatch.setattr(bm, "_load_env", lambda: None)
+
+    db_path = tmp_path / "no_dart.sqlite"
+    bm.build_kr_master(db_path, limit=3)  # KR 3종으로 시드
+    enriched = bm.enrich_with_dart(db_path, limit=3)
+    assert enriched == 0
