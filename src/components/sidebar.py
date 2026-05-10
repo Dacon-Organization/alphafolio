@@ -1,16 +1,21 @@
-"""공통 사이드바 — 업로드(홈 전용), 데이터 현황, 필터.
+"""공통 사이드바 — 입력 모드 라디오(홈 전용), 데이터 현황, 필터.
 
 스펙: docs/phase4_dashboard_design.md §2 + docs/DESIGN.md
-- 업로드 UI는 home_mode=True 일 때만 노출 (B-02 fix)
-- 데이터 현황은 모든 페이지에서
+- Spec-1 Task 10: 입력 모드 3종 (파일 업로드 / 샘플 / 직접 입력) 라디오 통합
+- 데이터 현황은 모든 페이지에서, preset_indicator 카드 노출
 - 필터는 show_filters=True 일 때만
 """
 from __future__ import annotations
 
 from pathlib import Path
+from typing import Optional
 
 import pandas as pd
 import streamlit as st
+
+from src.components.manual_entry import render_manual_entry
+from src.components.preset_indicator import render_preset_card
+from src.components.upload_guide import render_upload_guide
 
 ROOT = Path(__file__).resolve().parent.parent.parent
 DATA_DIR = ROOT / "data"
@@ -61,23 +66,48 @@ def render_sidebar(*, show_filters: bool = False, home_mode: bool = False) -> di
         home_mode: 홈 페이지에서 호출 시 True. 업로드 UI 노출.
                    다른 페이지에서는 False (업로드 처리 로직이 없으므로).
     """
-    actions: dict = {"uploaded": None, "sample_path": None, "reset": False}
+    actions: dict = {
+        "uploaded": None,
+        "sample_path": None,
+        "manual_df": None,
+        "reset": False,
+    }
 
     with st.sidebar:
         df_loaded = st.session_state.get("df") is not None
 
-        # ── 1. 업로드 (홈 전용) ──────────────────────────────────
+        # ── 1. 입력 모드 라디오 (홈 전용, 데이터 미로드 시) ─────────
         if home_mode and not df_loaded:
-            st.subheader("📂 데이터 업로드")
-            actions["uploaded"] = st.file_uploader(
-                "CSV/XLSX/TSV 업로드", type=["csv", "xlsx", "xls", "tsv", "txt"],
-                label_visibility="collapsed",
+            st.subheader("📂 데이터 입력")
+            mode = st.radio(
+                "입력 방식",
+                options=["📁 파일 업로드", "🎯 샘플 데이터", "✏️ 직접 입력"],
+                horizontal=False,
+                key="input_mode",
             )
-            choice = st.selectbox(
-                "또는 샘플 데이터", options=["선택..."] + list(SAMPLE_OPTIONS.keys()),
-            )
-            if choice != "선택..." and st.button("샘플 불러오기", use_container_width=True):
-                actions["sample_path"] = DATA_DIR / SAMPLE_OPTIONS[choice]
+
+            if mode == "📁 파일 업로드":
+                render_upload_guide()
+                actions["uploaded"] = st.file_uploader(
+                    "CSV/XLSX/TSV 업로드",
+                    type=["csv", "xlsx", "xls", "tsv", "txt"],
+                    label_visibility="collapsed",
+                )
+
+            elif mode == "🎯 샘플 데이터":
+                choice = st.selectbox(
+                    "샘플 선택",
+                    options=["선택..."] + list(SAMPLE_OPTIONS.keys()),
+                )
+                if choice != "선택..." and st.button(
+                    "샘플 불러오기", use_container_width=True
+                ):
+                    actions["sample_path"] = DATA_DIR / SAMPLE_OPTIONS[choice]
+
+            elif mode == "✏️ 직접 입력":
+                manual_df = render_manual_entry()
+                if manual_df is not None and not manual_df.empty:
+                    actions["manual_df"] = manual_df
 
         # ── 2. 데이터 현황 (데이터 로드 후, 모든 페이지) ───────────
         elif df_loaded:
@@ -88,6 +118,15 @@ def render_sidebar(*, show_filters: bool = False, home_mode: bool = False) -> di
             st.markdown(f"**{filename}**")
             st.markdown(f"{badge_icon} `{badge_label}` 모드")
             st.caption(f"{st.session_state.get('stock_count', 0)}종목")
+
+            # parse_meta 가 있으면 broker preset 인식 결과 카드
+            parse_meta: Optional[dict] = st.session_state.get("parse_meta")
+            if parse_meta:
+                render_preset_card(
+                    parse_meta.get("preset"),
+                    parse_meta.get("columns") or {},
+                )
+
             if st.button("🔄 다른 데이터 업로드", use_container_width=True):
                 actions["reset"] = True
 
