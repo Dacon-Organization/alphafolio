@@ -12,4 +12,3 @@ pytest>=7.4.0
 python-dotenv>=1.0.0
 pykrx>=1.0.45
 yfinance>=0.2.40
-opendart-reader>=0.2.5
