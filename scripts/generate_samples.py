@@ -165,6 +165,89 @@ def generate_full(end_date: str = "20260508") -> Path:
     return out
 
 
+# Spec-1 Task 6: minimal_mode 시연용 — 한국 5종목 (KR_TICKERS 의 처음 5개)
+KR_BASIC_TICKERS = KR_TICKERS[:5]
+
+
+def generate_kr_basic(end_date: str = "20260508") -> Path:
+    """sample_kr_basic.csv — 한국 5종목, 최소 컬럼.
+
+    minimal_mode 시연(평가자가 가장 빠르게 성과 확인) 용 합성 데이터.
+    외부 API 호출 없음 — 항상 즉시 빌드.
+    """
+    rng = np.random.default_rng(RANDOM_SEED + 1)
+    rows = []
+    for ticker, name, _sector in KR_BASIC_TICKERS:
+        rows.append({
+            "ticker": ticker,
+            "name": name,
+            "quantity": int(rng.integers(10, 100)),
+            "avg_price": float(round(rng.uniform(30000, 200000), 2)),
+        })
+    df = pd.DataFrame(rows)
+
+    DATA_DIR.mkdir(exist_ok=True)
+    out = DATA_DIR / "sample_kr_basic.csv"
+    with out.open("w", encoding="utf-8-sig", newline="") as f:
+        f.write(f"# AlphaFolio 샘플 (간소·KR 5종목, 생성: {end_date})\n")
+        f.write("# 필수 컬럼만 — minimal_mode 시연용\n")
+        df.to_csv(f, index=False)
+    print(f"✅ {out}")
+    return out
+
+
+def generate_trades(
+    end_date: str = "20260508",
+    n_trades: int = 35,
+) -> Path:
+    """sample_trades.csv — 거래내역 시계열.
+
+    KR + US 종목 풀에서 무작위 buy/sell 35건 생성. 시간순 정렬.
+    trade_history_mode 시연 (스캘핑/롱텀 스타일 분석) 용.
+    """
+    rng = np.random.default_rng(RANDOM_SEED + 2)
+    base = datetime.strptime(end_date, "%Y%m%d")
+    pool = KR_TICKERS + US_TICKERS
+    kr_set = {t for t, _, _ in KR_TICKERS}
+
+    rows = []
+    for _ in range(n_trades):
+        ticker, name, _sector = pool[int(rng.integers(0, len(pool)))]
+        delta_days = int(rng.integers(0, 180))
+        trade_date = (base - timedelta(days=delta_days)).strftime("%Y-%m-%d")
+        side = "buy" if rng.random() > 0.25 else "sell"  # buy 75% / sell 25%
+        quantity = int(rng.integers(1, 30))
+        # 가격대: KR 은 KRW 수만~수십만, US 는 USD 수십~수백
+        if ticker in kr_set:
+            price = float(round(rng.uniform(30000, 200000), 2))
+        else:
+            price = float(round(rng.uniform(50, 500), 2))
+        fee = round(price * quantity * 0.00015, 2)  # 약 1.5bp 수수료
+        rows.append({
+            "trade_date": trade_date,
+            "ticker": ticker,
+            "name": name,
+            "side": side,
+            "quantity": quantity,
+            "price": price,
+            "fee": fee,
+        })
+    df = (
+        pd.DataFrame(rows)
+        .sort_values("trade_date", kind="mergesort")
+        .reset_index(drop=True)
+    )
+
+    DATA_DIR.mkdir(exist_ok=True)
+    out = DATA_DIR / "sample_trades.csv"
+    with out.open("w", encoding="utf-8-sig", newline="") as f:
+        f.write(f"# AlphaFolio 샘플 (거래내역 {n_trades}건, 생성: {end_date})\n")
+        f.write("# trade_history_mode 시연용 — buy/sell 시계열\n")
+        df.to_csv(f, index=False)
+    print(f"✅ {out}")
+    return out
+
+
 def main():
     p = argparse.ArgumentParser()
     p.add_argument("--variant", choices=["full", "kr_basic", "trades", "all"], default="full")
@@ -174,9 +257,10 @@ def main():
     _check_env()
     if args.variant in ("full", "all"):
         generate_full(args.date)
-    # M3에서 kr_basic, trades 추가 예정
-    if args.variant in ("kr_basic", "trades") and args.variant != "all":
-        print(f"⚠️  '{args.variant}' 는 M3에서 구현 예정")
+    if args.variant in ("kr_basic", "all"):
+        generate_kr_basic(args.date)
+    if args.variant in ("trades", "all"):
+        generate_trades(args.date)
 
 
 if __name__ == "__main__":
