@@ -137,3 +137,50 @@ analysis/  → basic-metrics, portfolio-metrics, advanced-metrics
 1. **선언적 (Declarative)** — Skills.md는 "무엇을" 정의하고, 코드가 "어떻게"를 처리
 2. **교체 가능 (Swappable)** — 모든 문서에 `extension_points` 섹션 포함, 규칙 교체만으로 다른 자산군 대응
 3. **바이브코딩 친화** — YAML 구조화 포맷으로 AI가 읽고 코드 생성 가능
+
+---
+
+## 실행 방법
+
+### 로컬 실행
+
+```powershell
+# 1) 의존성 설치
+pip install -r requirements.txt
+
+# 2) (선택) 샘플 데이터 생성 — 외부 API 키 필요
+python scripts/generate_samples.py --variant all
+
+# 3) Streamlit 실행
+streamlit run streamlit_app.py
+```
+
+### 멀티페이지 구성 (M1 ~ M6 완료)
+
+| # | 페이지 | 파일 | 모드 조건 |
+|---|---|---|---|
+| 0 | 🏠 홈 (개요) | `streamlit_app.py` → `src/main.py` | 데이터 업로드 |
+| 1 | 📊 포트폴리오 | `pages/1_📊_포트폴리오.py` | 보유 현황 필요 |
+| 2 | 📈 성과분석 | `pages/2_📈_성과분석.py` | 매수가+현재가 필요 |
+| 3 | ⚠️ 리스크 | `pages/3_⚠️_리스크.py` | 보유 현황 필요 |
+| 4 | 📋 종목 상세 | `pages/4_📋_종목상세.py` | 데이터 업로드 |
+| 5 | 📄 리포트 | `pages/5_📄_리포트.py` | 데이터 업로드 (MD/CSV export) |
+
+사이드바 공통 필터(시장/섹터/수익률 범위)가 페이지 1·2·3·4·5 모두에 적용됩니다.
+
+### 테스트
+
+```powershell
+# pytest (parser/analyzer/skills_loader)
+python -m pytest tests/ -q
+
+# E2E 스모크 (전체 차트 9종 + 분석 파이프라인)
+python tests/smoke_e2e.py
+```
+
+### Streamlit Cloud 배포
+
+1. GitHub 레포 연결 후 메인 파일을 `investment-dashboard-hackathon/streamlit_app.py`로 지정
+2. Python 버전 3.10+ 권장
+3. `requirements.txt` 자동 인식
+4. Secrets는 사용하지 않음 (런타임은 업로드 데이터만 처리)
