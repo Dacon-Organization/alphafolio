@@ -1,4 +1,10 @@
-"""공통 사이드바 — 업로드, 샘플 셀렉터, 데이터 현황, 필터."""
+"""공통 사이드바 — 업로드(홈 전용), 데이터 현황, 필터.
+
+스펙: docs/phase4_dashboard_design.md §2 + docs/DESIGN.md
+- 업로드 UI는 home_mode=True 일 때만 노출 (B-02 fix)
+- 데이터 현황은 모든 페이지에서
+- 필터는 show_filters=True 일 때만
+"""
 from __future__ import annotations
 
 from pathlib import Path
@@ -32,6 +38,7 @@ def apply_filters(df: pd.DataFrame) -> pd.DataFrame:
 
     return result
 
+
 SAMPLE_OPTIONS = {
     "🎯 [기본] 한국+미국 풀 포트폴리오": "sample_full.csv",
     "🎯 [간소] 한국 보유 현황만": "sample_kr_basic.csv",
@@ -46,12 +53,21 @@ MODE_BADGES = {
 }
 
 
-def render_sidebar(*, show_filters: bool = False) -> dict:
-    """사이드바 렌더 + 사용자 액션 dict 반환."""
+def render_sidebar(*, show_filters: bool = False, home_mode: bool = False) -> dict:
+    """사이드바 렌더 + 사용자 액션 dict 반환.
+
+    Args:
+        show_filters: 필터 섹션 표시 여부 (포트폴리오/성과/종목상세)
+        home_mode: 홈 페이지에서 호출 시 True. 업로드 UI 노출.
+                   다른 페이지에서는 False (업로드 처리 로직이 없으므로).
+    """
     actions: dict = {"uploaded": None, "sample_path": None, "reset": False}
 
     with st.sidebar:
-        if st.session_state.get("df") is None:
+        df_loaded = st.session_state.get("df") is not None
+
+        # ── 1. 업로드 (홈 전용) ──────────────────────────────────
+        if home_mode and not df_loaded:
             st.subheader("📂 데이터 업로드")
             actions["uploaded"] = st.file_uploader(
                 "CSV/XLSX/TSV 업로드", type=["csv", "xlsx", "xls", "tsv", "txt"],
@@ -62,7 +78,9 @@ def render_sidebar(*, show_filters: bool = False) -> dict:
             )
             if choice != "선택..." and st.button("샘플 불러오기", use_container_width=True):
                 actions["sample_path"] = DATA_DIR / SAMPLE_OPTIONS[choice]
-        else:
+
+        # ── 2. 데이터 현황 (데이터 로드 후, 모든 페이지) ───────────
+        elif df_loaded:
             st.subheader("📁 현재 데이터")
             filename = st.session_state.get("filename", "(unknown)")
             mode = st.session_state.get("analysis_mode", "minimal_mode")
@@ -73,7 +91,13 @@ def render_sidebar(*, show_filters: bool = False) -> dict:
             if st.button("🔄 다른 데이터 업로드", use_container_width=True):
                 actions["reset"] = True
 
-        if show_filters and st.session_state.get("df") is not None:
+        # ── 3. 데이터 없는데 홈도 아니면 — 홈으로 안내 ───────────
+        else:
+            st.info("🏠 홈에서 데이터를 업로드해 주세요.")
+            st.page_link("streamlit_app.py", label="🏠 홈으로 이동", icon="🏠")
+
+        # ── 4. 필터 (포트폴리오/성과/종목상세) ─────────────────────
+        if show_filters and df_loaded:
             st.divider()
             st.subheader("🔍 필터")
             df: pd.DataFrame = st.session_state.df
@@ -100,7 +124,6 @@ def render_sidebar(*, show_filters: bool = False) -> dict:
                 r_max = float(df["return_rate"].max())
                 if r_min < r_max:
                     prev = st.session_state.get("filter_return_range", (r_min, r_max))
-                    # 범위가 바뀐 데이터라면 prev 클램핑
                     prev = (max(prev[0], r_min), min(prev[1], r_max))
                     sel_return = st.slider(
                         "수익률 범위 (%)",

@@ -14,6 +14,7 @@ import streamlit as st
 
 from src.components.sidebar import apply_filters, render_sidebar
 from src.pipeline.analyzer import analyze_basic
+from src.utils.theme import inject_global_css
 
 st.set_page_config(
     page_title="AlphaFolio — 종목 상세",
@@ -21,6 +22,7 @@ st.set_page_config(
     layout="wide",
     initial_sidebar_state="expanded",
 )
+inject_global_css()
 
 
 SORT_OPTIONS = {
@@ -51,11 +53,13 @@ def _table_summary(df: pd.DataFrame) -> None:
     else:
         prof = loss = neutral = 0
 
+    # Q9 fix: KPI value 자리에는 숫자만. label = 의미, value = 비율(%), delta = 보조
     c1, c2, c3 = st.columns(3)
+    win_ratio = (prof / total * 100) if total else 0
     c1.metric(
-        f"전체 {total}종목",
-        f"수익 {prof}",
-        delta=f"손실 {loss} · 보합 {neutral}",
+        "수익 종목 비율",
+        f"{win_ratio:.0f}%",
+        delta=f"{prof}/{total} 종목 (손실 {loss} · 보합 {neutral})",
         delta_color="off",
     )
 
@@ -66,13 +70,13 @@ def _table_summary(df: pd.DataFrame) -> None:
         worst_name = str(df.loc[worst_idx].get("name", "-"))
         c2.metric(
             "최고 수익률",
-            f"+{df.loc[best_idx, 'return_rate']:.1f}%",
+            f"+{df.loc[best_idx, 'return_rate']:.2f}%",
             delta=best_name,
             delta_color="off",
         )
         c3.metric(
             "최대 손실률",
-            f"{df.loc[worst_idx, 'return_rate']:.1f}%",
+            f"{df.loc[worst_idx, 'return_rate']:.2f}%",
             delta=worst_name,
             delta_color="off",
         )
@@ -101,8 +105,12 @@ def _build_display_table(df: pd.DataFrame) -> tuple[pd.DataFrame, dict]:
 
     col_cfg: dict = {}
     if "수익률(%)" in out.columns:
-        col_cfg["수익률(%)"] = st.column_config.NumberColumn("수익률(%)", format="%.2f%%")
+        col_cfg["수익률(%)"] = st.column_config.NumberColumn(
+            "수익률(%)", format="%+.2f%%",
+            help="한국 관습: 양수=빨강, 음수=파랑 (테이블 자체 색상은 Streamlit 제약)",
+        )
     if "평가금액" in out.columns:
+        # 한국식 자동 단위 분리는 NumberColumn 미지원 → 별도 텍스트 컬럼 권장
         col_cfg["평가금액"] = st.column_config.NumberColumn("평가금액", format="₩%,.0f")
     if "비중(%)" in out.columns:
         col_cfg["비중(%)"] = st.column_config.ProgressColumn(
@@ -147,7 +155,7 @@ def main() -> None:
         search = (
             st.text_input(
                 "🔍 종목 검색",
-                placeholder="종목명 또는 티커를 입력하세요",
+                placeholder="🔍  종목명 또는 티커",
                 label_visibility="collapsed",
             )
             if len(df_filtered) >= 10
@@ -155,7 +163,7 @@ def main() -> None:
         )
     with col_r:
         sort_label = st.selectbox(
-            "정렬", list(SORT_OPTIONS.keys()), label_visibility="collapsed"
+            "정렬", list(SORT_OPTIONS.keys()), label_visibility="visible",
         )
 
     work = df_filtered.copy()

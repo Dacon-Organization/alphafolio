@@ -1,6 +1,10 @@
 """🏠 AlphaFolio — 홈 (개요 대시보드).
 
-Spec: docs/phase4_dashboard_design.md#3.1 홈
+스펙: docs/phase4_dashboard_design.md §3.1 + docs/DESIGN.md
+- B-01 fix: 마지막 main() 이중 호출 제거
+- B-02 fix: render_sidebar(home_mode=True)
+- Q8: 3-column 피처 그리드 제거 → 단일 hero
+- Q10: st.status 로딩 상태
 """
 from __future__ import annotations
 
@@ -21,6 +25,7 @@ from src.pipeline.analyzer import (
 from src.pipeline.insight_engine import detect_patterns
 from src.pipeline.parser import parse_uploaded
 from src.pipeline.visualizer import select_chart
+from src.utils.theme import hero, inject_global_css, uploader_box
 
 ROOT = Path(__file__).resolve().parent.parent
 
@@ -30,41 +35,29 @@ st.set_page_config(
     layout="wide",
     initial_sidebar_state="expanded",
 )
+inject_global_css()
 
 
-def _hero():
+def _idle_landing() -> None:
+    """단일 강한 hero — 3-column 피처 그리드 제거 (AI 슬롭 #2 회피)."""
     st.markdown(
-        "<h1 style='text-align:center; padding:8px 0; margin-bottom:4px;'>AlphaFolio</h1>"
-        "<p style='text-align:center; color:#9CA3AF; margin-bottom:24px;'>"
-        "당신의 포트폴리오에서 알파를 찾아주는 AI 투자 대시보드</p>",
+        hero("AlphaFolio", "증권사 CSV를 업로드하면 30초 만에 포트폴리오 인사이트를 받아보세요"),
+        unsafe_allow_html=True,
+    )
+    st.markdown(
+        uploader_box(
+            "📂",
+            "왼쪽 사이드바에서 데이터를 업로드하세요",
+            "증권사 CSV · 또는 샘플 데이터로 즉시 체험",
+        ),
         unsafe_allow_html=True,
     )
 
 
-def _idle_landing():
-    _hero()
-    st.markdown(
-        """
-        <div style='border: 2px dashed #444; border-radius: 16px; padding: 40px; text-align: center; margin: 24px 0;'>
-          <div style='font-size: 3rem;'>📂</div>
-          <h3 style='margin: 12px 0 4px;'>투자 데이터를 업로드해 주세요</h3>
-          <p style='color:#9CA3AF; margin:0;'>증권사 CSV 또는 샘플 데이터로 즉시 분석</p>
-        </div>
-        """,
-        unsafe_allow_html=True,
-    )
-    cols = st.columns(3)
-    for col, (icon, title, desc) in zip(cols, [
-        ("📊", "자동 시각화", "종목/섹터/마켓별 차트 자동 생성"),
-        ("🤖", "AI 인사이트", "패턴 감지 → 위험·기회 자동 알림"),
-        ("🔄", "범용 파서", "주요 증권사 CSV 자동 인식"),
-    ]):
-        with col:
-            st.markdown(
-                f"<div style='text-align:center;'><div style='font-size:2rem;'>{icon}</div>"
-                f"<h4>{title}</h4><p style='color:#9CA3AF;'>{desc}</p></div>",
-                unsafe_allow_html=True,
-            )
+@st.cache_data(show_spinner=False)
+def _parse_cached(path_str: str, filename: str):
+    """샘플/업로드 데이터 캐시 파싱 (재방문 시 즉시 응답)."""
+    return parse_uploaded(Path(path_str), filename=filename)
 
 
 def _process_data(df: pd.DataFrame) -> dict:
@@ -75,20 +68,27 @@ def _process_data(df: pd.DataFrame) -> dict:
     return {"df": df, "summary": summary, "mode": mode, "insights": insights}
 
 
-def main():
-    actions = render_sidebar(show_filters=False)
+def main() -> None:
+    actions = render_sidebar(show_filters=False, home_mode=True)
 
     if actions["reset"]:
         for k in list(st.session_state.keys()):
             del st.session_state[k]
         st.rerun()
 
+    # ── 데이터 로드 (Q10: 단계별 status) ──────────────────────────
     if actions["uploaded"] is not None:
-        st.session_state.df = parse_uploaded(actions["uploaded"], filename=actions["uploaded"].name)
-        st.session_state.filename = actions["uploaded"].name
+        with st.status("포트폴리오 분석 중…", expanded=False) as s:
+            s.update(label="📄 파일 읽는 중")
+            st.session_state.df = parse_uploaded(actions["uploaded"], filename=actions["uploaded"].name)
+            st.session_state.filename = actions["uploaded"].name
+            s.update(label="✅ 분석 준비 완료", state="complete")
     elif actions["sample_path"] is not None and actions["sample_path"].exists():
-        st.session_state.df = parse_uploaded(actions["sample_path"], filename=actions["sample_path"].name)
-        st.session_state.filename = actions["sample_path"].name
+        with st.status("샘플 데이터 로드 중…", expanded=False) as s:
+            s.update(label="📄 파일 읽는 중")
+            st.session_state.df = _parse_cached(str(actions["sample_path"]), actions["sample_path"].name)
+            st.session_state.filename = actions["sample_path"].name
+            s.update(label="✅ 분석 준비 완료", state="complete")
 
     if "df" not in st.session_state or st.session_state.df is None:
         _idle_landing()
@@ -99,31 +99,32 @@ def main():
     st.session_state.analysis_mode = state["mode"]
     st.session_state.stock_count = len(state["df"])
 
-    # 헤더 + KPI
+    # ── 헤더 + KPI ─────────────────────────────────────────────
     render_header(state["summary"], state["mode"])
     render_kpi_cards(state["summary"])
-    st.divider()
 
-    # 인사이트
-    st.subheader("핵심 인사이트")
+    # ── 인사이트 ───────────────────────────────────────────────
+    st.markdown("<h2 style='margin-top:32px;'>핵심 인사이트</h2>", unsafe_allow_html=True)
     render_insight_cards(state["insights"], max_display=3)
-    st.divider()
 
-    # 미니 차트 2개
+    # ── 미니 차트 2개 ───────────────────────────────────────────
+    st.markdown("<h2 style='margin-top:32px;'>한눈에 보기</h2>", unsafe_allow_html=True)
     col1, col2 = st.columns(2)
     with col1:
-        st.subheader("종목별 비중")
+        st.caption("종목별 비중")
         fig = select_chart("portfolio_composition.donut", state["df"])
         if fig:
             st.plotly_chart(fig, use_container_width=True, config={"displayModeBar": False})
     with col2:
-        st.subheader("수익률 Top/Bottom")
-        fig = select_chart("return_analysis.horizontal_bar", state["df"].head(20) if len(state["df"]) > 20 else state["df"])
+        st.caption("수익률 Top / Bottom")
+        fig = select_chart(
+            "return_analysis.horizontal_bar",
+            state["df"].head(20) if len(state["df"]) > 20 else state["df"],
+        )
         if fig:
             st.plotly_chart(fig, use_container_width=True, config={"displayModeBar": False})
 
 
+# B-01 fix: 모듈 import 시 자동 main() 호출 제거. streamlit_app.py 가 명시 호출.
 if __name__ == "__main__":
-    main()
-else:
     main()

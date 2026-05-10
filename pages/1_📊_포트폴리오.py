@@ -1,6 +1,6 @@
 """📊 포트폴리오 구성 페이지.
 
-Spec: docs/phase4_dashboard_design.md#3.2 포트폴리오
+스펙: docs/phase4_dashboard_design.md §3.2 + docs/DESIGN.md
 """
 from __future__ import annotations
 
@@ -17,6 +17,7 @@ from src.components.sidebar import apply_filters, render_sidebar
 from src.pipeline.analyzer import analyze_basic
 from src.pipeline.visualizer import select_chart
 from src.utils.formatting import format_currency
+from src.utils.theme import inject_global_css
 
 st.set_page_config(
     page_title="AlphaFolio — 포트폴리오",
@@ -24,10 +25,10 @@ st.set_page_config(
     layout="wide",
     initial_sidebar_state="expanded",
 )
+inject_global_css()
 
 
 def _page_guard() -> pd.DataFrame:
-    """데이터 없으면 홈으로 유도하고 st.stop()."""
     if st.session_state.get("df") is None:
         st.warning("먼저 🏠 홈에서 데이터를 업로드해 주세요.")
         st.page_link("streamlit_app.py", label="🏠 홈으로 이동", icon="🏠")
@@ -46,7 +47,6 @@ def main() -> None:
     df_raw = _page_guard()
     mode = st.session_state.get("analysis_mode", "minimal_mode")
 
-    # 거래 내역 모드에서는 보유 현황 없음
     if mode == "trade_history_mode":
         st.info(
             "📊 포트폴리오 구성 분석은 **보유 현황 데이터**가 필요합니다.\n\n"
@@ -73,7 +73,6 @@ def main() -> None:
     st.subheader("종목별 비중")
 
     if len(df_filtered) == 1:
-        # 단일 종목 카드
         row = df_filtered.iloc[0]
         st.metric(
             label=str(row.get("name", row.get("ticker", "종목"))),
@@ -81,7 +80,7 @@ def main() -> None:
             delta=f"{row['return_rate']:+.1f}%" if pd.notna(row.get("return_rate")) else None,
         )
     else:
-        col_l, col_r = st.columns([3, 2])
+        col_l, col_r = st.columns([1, 1])
         with col_l:
             fig = select_chart("portfolio_composition.donut", df_filtered)
             if fig:
@@ -100,16 +99,13 @@ def main() -> None:
             top.index = range(1, len(top) + 1)
             st.dataframe(top, use_container_width=True)
 
-    st.divider()
-
     # ─── 2. 섹터별 구성 ───────────────────────────────────────────
     if "sector" in df_filtered.columns and df_filtered["sector"].notna().sum() >= 2:
-        st.subheader("섹터별 구성")
+        st.markdown("<h3 style='margin-top:32px;'>섹터별 구성</h3>", unsafe_allow_html=True)
         fig = select_chart("sector_allocation.treemap", df_filtered)
         if fig:
             st.plotly_chart(fig, use_container_width=True, config={"displayModeBar": False})
         else:
-            # fallback: 섹터별 비중 테이블
             sector_tbl = (
                 df_filtered.dropna(subset=["sector"])
                 .groupby("sector")["weight_pct"]
@@ -120,13 +116,12 @@ def main() -> None:
             sector_tbl.columns = ["섹터", "비중(%)"]
             sector_tbl["비중(%)"] = sector_tbl["비중(%)"].round(1)
             st.dataframe(sector_tbl, use_container_width=True, hide_index=True)
-        st.divider()
 
     # ─── 3. 마켓별 비교 ───────────────────────────────────────────
     if "market" in df_filtered.columns:
         markets_in_data = df_filtered["market"].dropna().unique()
         if len(markets_in_data) >= 2:
-            st.subheader("마켓별 비교")
+            st.markdown("<h3 style='margin-top:32px;'>마켓별 비교</h3>", unsafe_allow_html=True)
             col_l2, col_r2 = st.columns([1, 1])
 
             with col_l2:
@@ -158,7 +153,6 @@ def main() -> None:
                 mkt_agg = mkt_agg.rename(columns={"market": "시장"})
                 st.dataframe(mkt_agg, use_container_width=True, hide_index=True)
 
-            # 자동 설명 텍스트
             if len(markets_in_data) == 2:
                 m1, m2 = markets_in_data[:2]
                 v1 = df_filtered[df_filtered["market"] == m1]["valuation"].sum()

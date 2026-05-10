@@ -24,6 +24,7 @@ from src.pipeline.analyzer import (
 from src.pipeline.insight_engine import detect_patterns
 from src.pipeline.visualizer import select_chart
 from src.utils.formatting import format_currency, format_percent
+from src.utils.theme import inject_global_css
 
 st.set_page_config(
     page_title="AlphaFolio — 리포트",
@@ -31,6 +32,7 @@ st.set_page_config(
     layout="wide",
     initial_sidebar_state="expanded",
 )
+inject_global_css()
 
 DISCLAIMER_LINES = [
     "본 리포트는 사용자가 업로드한 데이터의 통계 요약이며, 투자 권유나 자문이 아닙니다.",
@@ -170,35 +172,35 @@ def main() -> None:
     conc = concentration_risk(df_filtered)
     loss = loss_exposure(df_filtered)
 
-    # ─── 헤더 ────────────────────────────────────────────────────
-    st.title("📄 포트폴리오 리포트")
-    filename = st.session_state.get("filename", "(unknown)")
-    now = datetime.now().strftime("%Y-%m-%d %H:%M")
-    st.caption(f"데이터: `{filename}` · 생성 시각: {now} (KST)")
-
-    # ─── 다운로드 버튼 ───────────────────────────────────────────
+    # ─── 헤더 + 다운로드 (우측 정렬) ────────────────────────────
     md_text = _build_markdown(df_filtered, summary, insights, conc, loss)
     csv_text = df_filtered.to_csv(index=False, encoding="utf-8-sig")
+    filename = st.session_state.get("filename", "(unknown)")
+    now = datetime.now().strftime("%Y-%m-%d %H:%M")
 
-    dl_l, dl_m, dl_r = st.columns([1, 1, 3])
-    with dl_l:
-        st.download_button(
-            "📥 Markdown 리포트",
-            data=md_text.encode("utf-8"),
-            file_name=f"alphafolio_report_{datetime.now().strftime('%Y%m%d_%H%M')}.md",
-            mime="text/markdown",
-            use_container_width=True,
-        )
-    with dl_m:
-        st.download_button(
-            "📥 CSV (종목 데이터)",
-            data=csv_text.encode("utf-8-sig"),
-            file_name=f"alphafolio_stocks_{datetime.now().strftime('%Y%m%d_%H%M')}.csv",
-            mime="text/csv",
-            use_container_width=True,
-        )
-
-    st.divider()
+    head_l, head_r = st.columns([3, 2])
+    with head_l:
+        st.title("📄 포트폴리오 리포트")
+        st.caption(f"데이터: `{filename}` · 생성 시각: {now} (KST)")
+    with head_r:
+        st.markdown("<div style='height:24px;'></div>", unsafe_allow_html=True)
+        bcol_l, bcol_r = st.columns(2)
+        with bcol_l:
+            st.download_button(
+                "📥 Markdown",
+                data=md_text.encode("utf-8"),
+                file_name=f"alphafolio_report_{datetime.now().strftime('%Y%m%d_%H%M')}.md",
+                mime="text/markdown",
+                use_container_width=True,
+            )
+        with bcol_r:
+            st.download_button(
+                "📥 CSV",
+                data=csv_text.encode("utf-8-sig"),
+                file_name=f"alphafolio_stocks_{datetime.now().strftime('%Y%m%d_%H%M')}.csv",
+                mime="text/csv",
+                use_container_width=True,
+            )
 
     # ─── 1. KPI ─────────────────────────────────────────────────
     st.subheader("1. 핵심 지표")

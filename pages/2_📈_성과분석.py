@@ -16,6 +16,7 @@ from src.components.sidebar import apply_filters, render_sidebar
 from src.pipeline.analyzer import analyze_basic
 from src.pipeline.visualizer import select_chart
 from src.utils.formatting import format_currency
+from src.utils.theme import inject_global_css
 
 st.set_page_config(
     page_title="AlphaFolio — 성과분석",
@@ -23,6 +24,7 @@ st.set_page_config(
     layout="wide",
     initial_sidebar_state="expanded",
 )
+inject_global_css()
 
 
 def _page_guard() -> pd.DataFrame:
@@ -49,26 +51,30 @@ def _return_kpi_cards(df: pd.DataFrame) -> None:
     neutral_count = int((work["return_rate"] == 0).sum())
 
     c1, c2, c3, c4 = st.columns(4)
+    # 한국 관습: 수익=빨강(normal=initial green→inverse), 손실=파랑
+    # delta_color 매핑: best는 normal(초록 X) — 우리는 KR 관습으로 빨강을 원함 → off + 자체 표기
+    best_name = str(work.loc[best_idx, "name"]) if "name" in work.columns else ""
+    worst_name = str(work.loc[worst_idx, "name"]) if "name" in work.columns else ""
     c1.metric(
         "최고 수익",
-        f"+{work.loc[best_idx, 'return_rate']:.1f}%",
-        delta=str(work.loc[best_idx, "name"]) if "name" in work.columns else None,
-        delta_color="normal",
+        f"+{work.loc[best_idx, 'return_rate']:.2f}%",
+        delta=best_name,
+        delta_color="off",
     )
     c2.metric(
         "최대 손실",
-        f"{work.loc[worst_idx, 'return_rate']:.1f}%",
-        delta=str(work.loc[worst_idx, "name"]) if "name" in work.columns else None,
-        delta_color="inverse",
+        f"{work.loc[worst_idx, 'return_rate']:.2f}%",
+        delta=worst_name,
+        delta_color="off",
     )
     c3.metric(
         "평균 수익률",
-        f"{avg_return:+.1f}%",
+        f"{avg_return:+.2f}%",
     )
     c4.metric(
-        "수익/손실 비율",
-        f"{win_count} : {loss_count}",
-        delta=f"보합 {neutral_count}종목" if neutral_count > 0 else None,
+        "승률",
+        f"{(win_count / max(len(work), 1) * 100):.0f}%",
+        delta=f"수익 {win_count} · 손실 {loss_count}" + (f" · 보합 {neutral_count}" if neutral_count else ""),
         delta_color="off",
     )
 

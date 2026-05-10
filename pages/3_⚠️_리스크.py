@@ -21,6 +21,7 @@ from src.pipeline.analyzer import (
 )
 from src.pipeline.visualizer import select_chart
 from src.utils.formatting import format_currency
+from src.utils.theme import inject_global_css
 
 st.set_page_config(
     page_title="AlphaFolio — 리스크",
@@ -28,6 +29,7 @@ st.set_page_config(
     layout="wide",
     initial_sidebar_state="expanded",
 )
+inject_global_css()
 
 
 def _page_guard() -> pd.DataFrame:
