@@ -56,8 +56,18 @@ def _idle_landing() -> None:
 
 @st.cache_data(show_spinner=False)
 def _parse_cached(path_str: str, filename: str):
-    """샘플/업로드 데이터 캐시 파싱 (재방문 시 즉시 응답)."""
-    return parse_uploaded(Path(path_str), filename=filename)
+    """샘플/업로드 데이터 캐시 파싱 (재방문 시 즉시 응답).
+
+    Spec-1 Task 7: parse_uploaded 가 ParseResult 반환 → 호환을 위해
+    (df, meta_dict) 튜플로 변환해 cache (ParseResult 는 hashable 아님).
+    """
+    result = parse_uploaded(Path(path_str), filename=filename)
+    meta = {
+        "preset": result.matched_preset,
+        "columns": result.matched_columns,
+        "warnings": list(result.warnings),
+    }
+    return result.df, meta
 
 
 def _process_data(df: pd.DataFrame) -> dict:
@@ -80,14 +90,24 @@ def main() -> None:
     if actions["uploaded"] is not None:
         with st.status("포트폴리오 분석 중…", expanded=False) as s:
             s.update(label="📄 파일 읽는 중")
-            st.session_state.df = parse_uploaded(actions["uploaded"], filename=actions["uploaded"].name)
+            result = parse_uploaded(actions["uploaded"], filename=actions["uploaded"].name)
+            st.session_state.df = result.df
             st.session_state.filename = actions["uploaded"].name
+            st.session_state.parse_meta = {
+                "preset": result.matched_preset,
+                "columns": result.matched_columns,
+                "warnings": list(result.warnings),
+            }
             s.update(label="✅ 분석 준비 완료", state="complete")
     elif actions["sample_path"] is not None and actions["sample_path"].exists():
         with st.status("샘플 데이터 로드 중…", expanded=False) as s:
             s.update(label="📄 파일 읽는 중")
-            st.session_state.df = _parse_cached(str(actions["sample_path"]), actions["sample_path"].name)
+            df_cached, meta_cached = _parse_cached(
+                str(actions["sample_path"]), actions["sample_path"].name
+            )
+            st.session_state.df = df_cached
             st.session_state.filename = actions["sample_path"].name
+            st.session_state.parse_meta = meta_cached
             s.update(label="✅ 분석 준비 완료", state="complete")
 
     if "df" not in st.session_state or st.session_state.df is None:
