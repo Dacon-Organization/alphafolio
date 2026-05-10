@@ -225,3 +225,57 @@ python tests/smoke_e2e.py
 | ⚠️ 리스크 | 집중도 바+누적선 차트, HHI 요약 테이블, 경고 카드 | ✅ |
 | 📋 종목상세 | 10종목 전체 테이블 (수익률·평가금액·비중 미니 바 포함) | ✅ |
 | 📄 리포트 | 도넛 + 섹터 Treemap + 수익률 바 차트 복합 렌더링 | ✅ |
+
+---
+
+## M9 — 데이터 입력 UX 통합 (Spec-1)
+
+평가자가 어떤 입력 채널을 선택해도 100% 동작하는 통합 데이터 입력 표면.
+
+| 입력 채널 | 컴포넌트 | 비고 |
+|----------|---------|------|
+| 📁 파일 업로드 | `upload_guide` + `file_uploader` | 필수/선택 컬럼·예시·5사 헤더 가이드 |
+| 🎯 샘플 데이터 | `sample_full` / `sample_kr_basic` / `sample_trades` | 3종 모두 정상 빌드·로드 |
+| ✏️ 직접 입력 | `manual_entry` 폼 | ticker_master 자동완성 + 시세 자동 조회 |
+
+### 핵심 자료
+- `data/ticker_master.sqlite` (~344KB) — KR 2,768종목 (KOSPI 948 + KOSDAQ 1,820) + US 화이트리스트 10종
+  - DART 메타 (fiscal_month, industry_code) 보강 적용
+- broker preset 5종 자동 인식: 키움 / 미래에셋 / 삼성 / 토스 / 한국투자증권
+- price_provider: pykrx (KR) / yfinance (US) + 5분 ttl 캐시 + fallback
+
+### 빌드 명령
+
+```powershell
+# 종목 마스터 (KRX_ID/KRX_PW 와 DART_API_KEY 가 .env 에 있어야 풀빌드)
+python scripts/build_ticker_master.py --variant all
+
+# 샘플 데이터 3종
+python scripts/generate_samples.py --variant all
+```
+
+### 환경 변수
+
+`.env.example` 복사 → `.env` 후 채우기:
+
+| 변수 | 용도 | 미설정 시 |
+|------|------|----------|
+| `KRX_ID`, `KRX_PW` | KRX 정보데이터시스템 회원 (pykrx 1.2.x 인증) | KOSPI 시드 20종으로 폴백 |
+| `DART_API_KEY` | 전자공시 OpenDART 인증키 | DART 메타 보강 스킵 |
+
+### Windows PowerShell 한국어 인코딩
+
+`requirements.txt` 한글 주석이 cp949 환경에서 파싱 오류를 낼 수 있으므로:
+
+```powershell
+$env:PYTHONUTF8=1
+pip install -r requirements.txt
+```
+
+### M9 통합 스모크
+
+```powershell
+python tests/smoke_e2e.py
+```
+
+분석 파이프라인 + 샘플 3종 파싱 + ticker_master 자동완성 모두 검증.

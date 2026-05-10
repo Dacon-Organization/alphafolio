@@ -79,3 +79,26 @@ def test_count_by_market():
     counts = count_by_market()
     assert counts.get("KR", 0) >= 100
     assert counts.get("US", 0) >= 4
+
+
+def test_search_ranking_exact_ticker_first():
+    """정확 일치 ticker 가 최상위."""
+    results = search("005930", limit=5)
+    assert results[0]["ticker"] == "005930"
+
+
+def test_search_ranking_exact_name_top2():
+    """name 정확 일치('삼성전자') → 005930 매우 상위."""
+    results = search("삼성전자", limit=10)
+    tickers = [r["ticker"] for r in results]
+    assert "005930" in tickers
+    assert tickers.index("005930") <= 1  # top-2 보장
+
+
+def test_search_ranking_prefix_for_partial_korean():
+    """'삼성' prefix 검색 시 005930 이 limit=10 안에 (회귀 방지)."""
+    results = search("삼성", limit=10)
+    tickers = [r["ticker"] for r in results]
+    assert "005930" in tickers, (
+        f"'삼성' 검색 시 005930 누락 — search 정렬 회귀: {tickers}"
+    )

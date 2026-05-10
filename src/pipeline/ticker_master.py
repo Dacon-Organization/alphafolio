@@ -33,21 +33,47 @@ def _con() -> sqlite3.Connection:
 
 
 def search(query: str, limit: int = 10) -> list[dict]:
-    """티커 또는 종목명 부분 일치 검색.
+    """티커 또는 종목명 부분 일치 검색 — 매칭 점수 기반 정렬.
+
+    정렬 우선순위 (낮을수록 먼저):
+      0. ticker 정확 일치  ('005930' → 005930)
+      1. name 정확 일치    ('삼성전자' → 삼성전자)
+      2. ticker prefix     ('00593' → 005930*)
+      3. name prefix       ('삼성' → 삼성전자/삼성SDI/삼성생명...)
+      4. 그 외 부분 일치   (어디서든 포함)
+    동일 우선순위 내에서는 ticker ASC.
 
     - 빈/공백 쿼리는 빈 리스트 반환
-    - LIKE %q% 매칭, market 정렬은 KR/US 무관 (FIFO)
     - limit 기본 10, 최대 1000 (방어용 클램프)
     """
-    if not query or not query.strip():
+    q = (query or "").strip()
+    if not q:
         return []
-    q = f"%{query.strip()}%"
     safe_limit = max(1, min(int(limit), 1000))
-    rows = _con().execute(
-        "SELECT * FROM tickers WHERE ticker LIKE ? OR name LIKE ? LIMIT ?",
-        (q, q, safe_limit),
-    ).fetchall()
-    return [dict(r) for r in rows]
+    contains = f"%{q}%"
+    prefix = f"{q}%"
+    sql = """
+        SELECT *,
+            CASE
+                WHEN ticker = ? THEN 0
+                WHEN name = ? THEN 1
+                WHEN ticker LIKE ? THEN 2
+                WHEN name LIKE ? THEN 3
+                ELSE 4
+            END AS _rank
+        FROM tickers
+        WHERE ticker LIKE ? OR name LIKE ?
+        ORDER BY _rank ASC, ticker ASC
+        LIMIT ?
+    """
+    params = (q, q, prefix, prefix, contains, contains, safe_limit)
+    rows = _con().execute(sql, params).fetchall()
+    out = []
+    for r in rows:
+        d = dict(r)
+        d.pop("_rank", None)  # 내부 점수는 외부 노출 X
+        out.append(d)
+    return out
 
 
 def get_by_ticker(ticker: str) -> Optional[dict]:
