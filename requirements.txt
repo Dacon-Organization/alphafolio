@@ -12,3 +12,4 @@ pytest>=7.4.0
 python-dotenv>=1.0.0
 pykrx>=1.0.45
 yfinance>=0.2.40
+OpenDartReader>=0.2.0  # Spec-1 빌드타임 전용 (런타임 미사용)
