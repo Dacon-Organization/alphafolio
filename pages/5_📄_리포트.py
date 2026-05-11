@@ -21,6 +21,7 @@ from src.pipeline.analyzer import (
     loss_exposure,
     portfolio_summary,
 )
+from src.pipeline import skills_trace as trace
 from src.pipeline.insight_engine import detect_patterns
 from src.pipeline.skills_trace import snapshot as skills_snapshot
 from src.pipeline.visualizer import select_chart
@@ -92,6 +93,7 @@ def _build_skills_section() -> str:
 
 def _page_guard() -> pd.DataFrame:
     if st.session_state.get("df") is None:
+        trace.record("report/error-handling", "데이터 미업로드 가드")
         st.warning("먼저 🏠 홈에서 데이터를 업로드해 주세요.")
         st.page_link("streamlit_app.py", label="🏠 홈으로 이동", icon="🏠")
         st.stop()
@@ -106,6 +108,7 @@ def _build_markdown(
     loss: dict,
 ) -> str:
     """리포트 Markdown 빌드."""
+    trace.record("report/section-specs", "7개 섹션(KPI/인사이트/리스크/종목/면책) 빌드")
     now = datetime.now().strftime("%Y-%m-%d %H:%M")
     filename = st.session_state.get("filename", "(unknown)")
     mode = st.session_state.get("analysis_mode", "minimal_mode")
@@ -200,6 +203,7 @@ def _build_markdown(
 
 
 def main() -> None:
+    trace.record("report/report-flow", "리포트 페이지 진입 — 7섹션 + MD/CSV export 흐름")
     actions = render_sidebar(show_filters=True)
 
     if actions["reset"]:
@@ -212,6 +216,7 @@ def main() -> None:
     df_filtered = apply_filters(df)
 
     if df_filtered.empty:
+        trace.record("report/error-handling", "필터 결과 0종목")
         st.warning("선택한 필터 조건에 맞는 종목이 없습니다.")
         return
 
@@ -223,6 +228,7 @@ def main() -> None:
     # ─── 헤더 + 다운로드 (우측 정렬) ────────────────────────────
     md_text = _build_markdown(df_filtered, summary, insights, conc, loss)
     md_text += _build_skills_section()
+    trace.record("report/export-rules", "MD + CSV 파일명 규칙 + utf-8-sig BOM 적용")
     csv_text = df_filtered.to_csv(index=False, encoding="utf-8-sig")
     filename = st.session_state.get("filename", "(unknown)")
     now = datetime.now().strftime("%Y-%m-%d %H:%M")
