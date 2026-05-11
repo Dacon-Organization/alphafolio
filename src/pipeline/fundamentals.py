@@ -254,4 +254,14 @@ def detect_disclosure_anomaly(disclosures_df) -> list[dict]:
             "date": str(insider.iloc[0].get("rcept_dt", "")) if not insider.empty else "",
         })
 
-    return findings
+    # 동일 (type, date) 중복 제거 — UI 부담 감소
+    # 한 종목이 같은 날짜에 여러 건의 자기주식·유상증자 보고서를 올리는 케이스 대응
+    deduped = []
+    seen: set = set()
+    for f in findings:
+        key = (f["type"], f["date"])
+        if key in seen:
+            continue
+        seen.add(key)
+        deduped.append(f)
+    return deduped

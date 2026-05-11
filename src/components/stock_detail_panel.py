@@ -145,10 +145,11 @@ def _render_kr_disclosures(df: pd.DataFrame) -> None:
     """KR 공시 타임라인 + 종류 필터 + 이상 패턴 마커."""
     if "rcept_dt" in df.columns:
         df = df.sort_values("rcept_dt", ascending=False).reset_index(drop=True)
-    df = df.head(50)  # UI 부담 줄이려 최근 50건만
 
-    # 이상 패턴 감지
+    # 이상 패턴 감지는 전체 1년치 데이터 대상 (한 줄 진단과 일관성)
     anomalies = detect_disclosure_anomaly(df)
+    # 타임라인 표시만 최근 50건으로 제한 (UI 부담 감소)
+    df = df.head(50)
     if anomalies:
         for a in anomalies:
             fn = SEVERITY_TO_FN.get(a["severity"], st.info)
