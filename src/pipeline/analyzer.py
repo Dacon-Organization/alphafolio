@@ -23,6 +23,7 @@ TRADING_DAYS = 252
 # 기본 지표 (M1)
 # ─────────────────────────────────────────────
 
+@uses_skill("analysis/basic-metrics")
 def compute_returns(df: pd.DataFrame) -> pd.DataFrame:
     """수익률 계산. Spec: skills/analysis/basic-metrics.md#return_rate
 
@@ -41,11 +42,13 @@ def compute_returns(df: pd.DataFrame) -> pd.DataFrame:
     return out
 
 
+@uses_skill("analysis/portfolio-metrics", "analysis/currency-rules")
 def compute_weights(df: pd.DataFrame) -> pd.DataFrame:
     """평가금액 + 비중. Spec: skills/analysis/basic-metrics.md#weights
 
     valuation = quantity * current_price (없으면 avg_price)
     weight_pct = valuation / total_valuation * 100
+    Multi-currency 보유분(KRW+USD) 평가금액 합산 시 currency-rules 적용.
     """
     out = df.copy()
     price_for_weight = out.get("current_price")
@@ -69,6 +72,7 @@ def analyze_basic(df: pd.DataFrame) -> pd.DataFrame:
 # 고급 지표 (M2) — Task 2.3
 # ─────────────────────────────────────────────
 
+@uses_skill("analysis/advanced-metrics")
 def sharpe_ratio(returns: np.ndarray, rf_annual: float = 0.03) -> float:
     """Spec: skills/analysis/advanced-metrics.md#sharpe_ratio
 
@@ -85,6 +89,7 @@ def sharpe_ratio(returns: np.ndarray, rf_annual: float = 0.03) -> float:
     return (annual_ret - rf_annual) / annual_vol
 
 
+@uses_skill("analysis/advanced-metrics")
 def max_drawdown(prices: np.ndarray) -> float:
     """Spec: skills/analysis/advanced-metrics.md#mdd
 
@@ -99,6 +104,7 @@ def max_drawdown(prices: np.ndarray) -> float:
     return float(drawdown.min())
 
 
+@uses_skill("analysis/advanced-metrics")
 def volatility_annual(returns: np.ndarray) -> float:
     """Spec: skills/analysis/advanced-metrics.md#volatility
 
@@ -111,6 +117,7 @@ def volatility_annual(returns: np.ndarray) -> float:
     return float(r.std(ddof=1) * np.sqrt(TRADING_DAYS))
 
 
+@uses_skill("analysis/advanced-metrics", "analysis/benchmarks")
 def beta(portfolio_returns: np.ndarray, benchmark_returns: np.ndarray) -> float:
     """Spec: skills/analysis/advanced-metrics.md#beta
 
@@ -129,6 +136,7 @@ def beta(portfolio_returns: np.ndarray, benchmark_returns: np.ndarray) -> float:
     return float(cov / var_b)
 
 
+@uses_skill("analysis/advanced-metrics")
 def sortino_ratio(returns: np.ndarray, rf_annual: float = 0.03) -> float:
     """Spec: skills/analysis/advanced-metrics.md#sortino
 
@@ -150,11 +158,13 @@ def sortino_ratio(returns: np.ndarray, rf_annual: float = 0.03) -> float:
 # 상관·분산화·회전율·배당 (M2) — Task 2.4
 # ─────────────────────────────────────────────
 
+@uses_skill("analysis/correlation-diversification")
 def correlation_matrix(returns_df: pd.DataFrame) -> pd.DataFrame:
     """Spec: skills/analysis/correlation-diversification.md#correlation_matrix"""
     return returns_df.corr()
 
 
+@uses_skill("analysis/correlation-diversification")
 def diversification_ratio(weights: np.ndarray, vols: np.ndarray, corr: np.ndarray) -> float:
     """Spec: skills/analysis/correlation-diversification.md#diversification_ratio
 
@@ -171,6 +181,7 @@ def diversification_ratio(weights: np.ndarray, vols: np.ndarray, corr: np.ndarra
     return weighted_vol_sum / portfolio_vol
 
 
+@uses_skill("analysis/turnover-holding")
 def annual_turnover(trades: pd.DataFrame, avg_holding_value: float) -> float:
     """Spec: skills/analysis/turnover-holding.md#annual_turnover
 
@@ -184,6 +195,7 @@ def annual_turnover(trades: pd.DataFrame, avg_holding_value: float) -> float:
     return float(annual_trade / avg_holding_value * 100)
 
 
+@uses_skill("analysis/turnover-holding")
 def avg_holding_days(trades: pd.DataFrame) -> float:
     """Spec: skills/analysis/turnover-holding.md#avg_holding_days
 
@@ -201,6 +213,7 @@ def avg_holding_days(trades: pd.DataFrame) -> float:
     return float(np.mean(days)) if days else float("nan")
 
 
+@uses_skill("analysis/income-analysis")
 def monthly_dividend(dividends: pd.DataFrame) -> pd.DataFrame:
     """Spec: skills/analysis/income-analysis.md#monthly_dividend
 
@@ -217,6 +230,7 @@ def monthly_dividend(dividends: pd.DataFrame) -> pd.DataFrame:
 # 분석 모드 + KPI 종합 (M2) — Task 2.5
 # ─────────────────────────────────────────────
 
+@uses_skill("analysis/benchmark-selection")
 def detect_analysis_mode(df: pd.DataFrame) -> str:
     """Spec: skills/analysis/portfolio-metrics.md#analysis_mode
 
@@ -314,6 +328,7 @@ def concentration_risk(df: pd.DataFrame) -> dict:
     }
 
 
+@uses_skill("analysis/tax-fee-impact")
 def loss_exposure(df: pd.DataFrame) -> dict:
     """손실 익스포저. 손실 종목 수·손실액 합계·최대 단일 손실.
 
@@ -353,6 +368,7 @@ def loss_exposure(df: pd.DataFrame) -> dict:
     }
 
 
+@uses_skill("analysis/advanced-metrics")
 def cross_sectional_volatility(df: pd.DataFrame) -> float:
     """종목 간 수익률 단면 표준편차 (분산도 지표).
 
