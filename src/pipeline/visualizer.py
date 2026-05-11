@@ -18,6 +18,7 @@ import pandas as pd
 import plotly.express as px
 import plotly.graph_objects as go
 
+from src.pipeline.skills_trace import uses_skill
 from src.utils.colors import (
     COLORS,
     DARK_QUALITATIVE,
@@ -53,6 +54,7 @@ def _apply_base(fig: go.Figure, **overrides) -> go.Figure:
     return fig
 
 
+@uses_skill("viz/chart-style")
 def donut_composition(df: pd.DataFrame, top_n: int = 10, others_threshold: float = 5.0) -> go.Figure:
     """종목별 비중 도넛 (Mint 스타일).
 
@@ -141,6 +143,7 @@ def histogram_returns(df: pd.DataFrame) -> go.Figure:
     )
 
 
+@uses_skill("viz/layout")
 def treemap_sector(df: pd.DataFrame) -> go.Figure | None:
     if "sector" not in df.columns or df["sector"].isna().all():
         return None
@@ -375,6 +378,10 @@ def correlation_heatmap(corr_df: pd.DataFrame) -> go.Figure | None:
     return _apply_base(fig, margin=dict(t=20, b=40, l=40, r=20))
 
 
+@uses_skill(
+    "viz/chart-selection",
+    context_fn=lambda chart_id, df: f"select_chart({chart_id})",
+)
 def select_chart(chart_id: str, df: pd.DataFrame) -> go.Figure | None:
     """id 기반 디스패치."""
     dispatch = {
