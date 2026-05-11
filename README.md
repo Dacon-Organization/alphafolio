@@ -346,3 +346,103 @@ python tests/smoke_e2e.py
   ✅ insight: 3/3+
   ✅ report: 0/0+   (리포트 페이지 미실행 — 정상)
 ```
+
+---
+
+## M9.3 — 종목 상세 강화 (Spec-3)
+
+📋 종목상세 페이지에 **재무 / 공시 / 가격 / 한 줄 진단 4탭**을 추가. KR=OpenDartReader, US=yfinance 빌드타임 캐시로 평가자 측에 API 키 노출 없이 즉시 시연.
+
+### 4탭 구조
+
+```
+pages/4_📋_종목상세.py
+  └─ selectbox 종목 선택
+        ↓
+  src/components/stock_detail_panel.py
+        ├─ 📊 재무 탭     → PER/PBR/ROE/부채비율 카드 + 자산/부채/자본 + 손익 막대
+        ├─ 📰 공시·뉴스   → KR 타임라인 + 종류 필터 + 이상 패턴 마커 / US 뉴스 + 링크
+        ├─ 📈 가격        → Plotly 캔들 + 60일 MA + 거래량 + 1M/3M/6M/1Y 수익률·MDD
+        └─ ✨ 한 줄 진단  → 펀더멘털 + 공시 + 6개월 추이 종합, severity → 색상 분기
+        ↓
+  src/pipeline/fundamentals.py
+        ├─ load_financials(ticker, market)       → BS/IS/CF DataFrame
+        ├─ load_disclosures(ticker, market)      → 공시(KR) / 뉴스(US) DataFrame
+        ├─ compute_fundamental_metrics(...)      → @uses_skill('analysis/fundamental-metrics')
+        └─ detect_disclosure_anomaly(df)         → @uses_skill('insight/disclosure-anomaly')
+```
+
+### 빌드 명령
+
+```powershell
+# 보유 샘플 10종 (KR 6 + US 4) — 기본
+python scripts/build_fundamentals.py --variant sample
+
+# KR 전 종목 (~7~10시간, 1차 투표 진행 중 비동기 보강)
+python scripts/build_fundamentals.py --variant kr
+
+# US 화이트리스트만
+python scripts/build_fundamentals.py --variant us
+```
+
+산출물:
+
+| 디렉토리 | 키 | 내용 |
+|---------|----|------|
+| `data/financials/<ticker>.json.gz` | KR 6자리 | DART 사업보고서 BS/IS/CF |
+| `data/disclosures/<ticker>.json.gz` | KR 6자리 | 최근 1년 공시 메타 |
+| `data/financials_us/<ticker>.json.gz` | US 티커 | yfinance income/balance (ETF는 빈 응답) |
+| `data/news_us/<ticker>.json.gz` | US 티커 | yfinance.news (2026 구조 자동 평탄화) |
+
+### 신규 skill 2종 (Skills.md 설계 25점 직결)
+
+| skill | 파일 | 내용 |
+|-------|------|------|
+| `analysis/fundamental-metrics` | `skills/analysis/fundamental-metrics.md` | PER/PBR/ROE/부채비율/EPS 성장률 계산 규칙, EPS TTM 4분기 trailing 합산, 업종 평균 비교, ZeroDivision graceful fallback, extension_points 4종 |
+| `insight/disclosure-anomaly` | `skills/insight/disclosure-anomaly.md` | 유상증자(high)/자기주식(medium)/임원거래(medium) 3종 이상 패턴 감지, severity → 한 줄 진단 색상 연동, KR/US 대칭 처리, extension_points 5종 |
+
+### 실데이터 검증값 (삼성전자 005930, current_price=100,000 가정)
+
+| 지표 | 값 |
+|------|---|
+| PER | 13.21배 |
+| PBR | 1.37배 |
+| ROE | 10.36% |
+| 부채비율 | 29.94% |
+
+`tests/test_fundamentals.py` 의 `test_KR_005930_실데이터_지표_합리성` 가 자동 검증 (빌드 산출물 없으면 skip).
+
+### 평가 매핑
+
+| 기능 | 직결 평가 항목 | 예상 효과 |
+|------|--------------|---------|
+| 재무 탭 (3장표 + 4개 핵심 지표) | 범용성 25 + 실용성 10 | "DB처럼 보유" 시연 |
+| 공시 탭 (타임라인 + 이상 감지) | 범용성 25 + 실용성 10 | 투자 판단 지원 시연 |
+| `fundamental-metrics.md` skill | Skills.md 설계 25 + 바이브코딩 15 | 분석 스킬 체계화 |
+| `disclosure-anomaly.md` skill | Skills.md 설계 25 + 바이브코딩 15 | 인사이트 스킬 체계화 |
+| 한 줄 진단 카드 | 실용성·창의성 10 | 종합 인사이트 차별화 |
+| US/KR 대칭 처리 | 범용성 25 | 다국가 지원 시연 |
+| **누적** | | **약 15~25점 보강 영향권** |
+
+### 환경 변수
+
+`.env.example` 복사 후 채우기 (Spec-1과 공유):
+
+| 변수 | 용도 | 미설정 시 |
+|------|------|----------|
+| `DART_API_KEY` | OpenDartReader 인증 (빌드타임 전용) | KR 빌드 자동 스킵, US만 빌드 |
+
+런타임은 빌드 산출물만 읽으므로 키 불필요.
+
+### 테스트
+
+```powershell
+# Spec-3 유닛 (19 케이스)
+python -m pytest tests/test_fundamentals.py -v
+
+# 통합 smoke (M7 + M9 + M9.2 + Spec-3 skill 존재 검증)
+$env:PYTHONUTF8=1
+python tests/smoke_e2e.py
+```
+
+기대: 19 passed / `ALL SMOKE PASSED`.

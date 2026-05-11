@@ -138,14 +138,37 @@ def smoke_ticker_master() -> int:
 
 _DOMAIN_TARGETS = {
     "parsing": 5,
-    # analysis 10개 중 시계열 의존 4종(benchmarks, correlation-diversification,
-    # turnover-holding, income-analysis)은 본 스모크의 보유 현황 sample 만으로는
-    # 미호출. 거래/시계열/배당 샘플이 추가되면 8~10 까지 활성화 가능.
+    # analysis 12개(원 10 + Spec-3 fundamental-metrics) 중 시계열 의존 4종은
+    # 본 스모크의 보유 현황 sample 만으로 미호출. 거래/시계열/배당 샘플 추가 시 활성화.
+    # fundamental-metrics 는 종목상세 페이지 진입 시 활성 → 스모크 미반영.
     "analysis": 6,
     "viz": 3,
+    # insight 4개(원 3 + Spec-3 disclosure-anomaly). disclosure-anomaly 는
+    # 종목상세 페이지 진입 시 활성 → 본 스모크 미반영.
     "insight": 3,
     "report": 0,     # 리포트 페이지 진입은 별도 (이 스모크는 페이지 미실행)
 }
+
+
+# ─── Spec-3 신규 skill 로딩 검증 ───────────────────────────────────
+
+
+def smoke_spec3_new_skills() -> int:
+    """skills/ 폴더에 Spec-3 신규 2종 .md 가 존재하는지 검증."""
+    root = ROOT / "skills"
+    expected = [
+        root / "analysis" / "fundamental-metrics.md",
+        root / "insight" / "disclosure-anomaly.md",
+    ]
+    fail = 0
+    print("[Spec-3] 신규 skill .md 존재 확인")
+    for p in expected:
+        ok = p.exists()
+        mark = "✅" if ok else "❌"
+        print(f"  {mark} {p.relative_to(ROOT)}")
+        if not ok:
+            fail += 1
+    return 0 if fail == 0 else 1
 
 
 def smoke_skills_coverage() -> int:
@@ -186,7 +209,9 @@ def main() -> int:
     print()
     rc4 = smoke_skills_coverage()
     print()
-    total = rc1 + rc2 + rc3 + rc4
+    rc5 = smoke_spec3_new_skills()
+    print()
+    total = rc1 + rc2 + rc3 + rc4 + rc5
     if total == 0:
         print("✅ ALL SMOKE PASSED")
     else:
