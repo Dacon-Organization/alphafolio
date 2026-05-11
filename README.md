@@ -197,6 +197,10 @@ python -m pytest tests/ -q
 
 # E2E 스모크 (전체 차트 9종 + 분석 파이프라인)
 python tests/smoke_e2e.py
+
+# Playwright E2E (실시간 시세 주입 검증, 브라우저 자동화)
+pip install -r requirements-dev.txt; playwright install chromium
+$env:RUN_LIVE="1"; python -m pytest tests/test_e2e_live_prices.py -v
 ```
 
 ### Streamlit Cloud 배포
