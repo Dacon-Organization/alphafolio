@@ -139,6 +139,28 @@ class TestDetectDisclosureAnomaly:
         assert detect_disclosure_anomaly(pd.DataFrame()) == []
         assert detect_disclosure_anomaly(None) == []
 
+    def test_동일_type_date_dedup(self):
+        """같은 날짜에 같은 type 공시가 여러 건이어도 1건으로 통합."""
+        df = pd.DataFrame([
+            {"rcept_dt": "20260323", "report_nm": "자기주식취득결정"},
+            {"rcept_dt": "20260323", "report_nm": "자기주식취득신탁계약체결결정"},
+            {"rcept_dt": "20260323", "report_nm": "자기주식처분결정"},
+            {"rcept_dt": "20260323", "report_nm": "자기주식취득결과보고서"},
+        ])
+        out = detect_disclosure_anomaly(df)
+        treasury = [o for o in out if o["type"] == "large_treasury"]
+        assert len(treasury) == 1, f"같은 (type, date) 4건이 1건으로 dedup 되어야 함: {len(treasury)}"
+
+    def test_다른_date는_보존(self):
+        """같은 type 이라도 날짜가 다르면 각각 보존."""
+        df = pd.DataFrame([
+            {"rcept_dt": "20260323", "report_nm": "자기주식취득결정"},
+            {"rcept_dt": "20250515", "report_nm": "자기주식취득결정"},
+        ])
+        out = detect_disclosure_anomaly(df)
+        treasury = [o for o in out if o["type"] == "large_treasury"]
+        assert len(treasury) == 2
+
     def test_복합_케이스(self):
         df = pd.DataFrame([
             {"rcept_dt": "20250115", "report_nm": "주요사항보고서(유상증자결정)"},
