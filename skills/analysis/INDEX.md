@@ -22,6 +22,7 @@
 | [correlation-diversification.md](correlation-diversification.md) | Correlation matrix (Pearson), diversification ratio, cluster analysis. Requires 60+ trading days. |
 | [income-analysis.md](income-analysis.md) | Dividend yield, return decomposition (price vs income), dividend calendar, tax impact on dividends. |
 | [turnover-holding.md](turnover-holding.md) | Turnover ratio, FIFO holding period, churning detection, fee impact estimation. Requires trade history. |
+| [fundamental-metrics.md](fundamental-metrics.md) | 펀더멘털 지표 계산 규칙: PER/PBR/ROE/부채비율/EPS 성장률. KR(DART)/US(yfinance) 재무제표 4분기 trailing 합산, 업종 평균 비교, ETF 예외 처리, extension points (EV/EBITDA, Forward PER). |
 
 ---
 
