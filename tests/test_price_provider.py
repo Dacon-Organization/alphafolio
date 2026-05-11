@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import os
 
+import pandas as pd
 import pytest
 
 from src.utils import price_provider
@@ -77,6 +78,81 @@ class TestUnitFallback:
         assert kr_called == ["005930"] and us_called == []
 
 
+class TestOhlcvCacheSharing:
+    """Spec-3 보강 — get_ohlcv 캐시가 5분 TTL 로 공유되는지 확인."""
+
+    def _fake_kr_df(self, last_close: float = 70000.0) -> pd.DataFrame:
+        """KR pykrx 응답 모사 — 표준 컬럼."""
+        dates = pd.date_range("2026-01-01", periods=20, freq="B")
+        return pd.DataFrame({
+            "date": dates,
+            "open": [last_close - 100] * 20,
+            "high": [last_close + 200] * 20,
+            "low": [last_close - 300] * 20,
+            "close": [last_close] * 19 + [last_close + 50],
+            "volume": [1_000_000] * 20,
+        })
+
+    def test_get_ohlcv_returns_truncated_by_days(self, monkeypatch):
+        """get_ohlcv(days=5) 는 마지막 5영업일만 반환."""
+        full_df = self._fake_kr_df()
+        monkeypatch.setattr(
+            price_provider, "_fetch_kr_ohlcv", lambda t, days: full_df
+        )
+
+        out = price_provider.get_ohlcv("005930", market="KR", days=5)
+        assert out is not None
+        assert len(out) == 5
+        # 마지막 행은 원본 마지막 close 와 동일
+        assert out["close"].iloc[-1] == full_df["close"].iloc[-1]
+
+    def test_get_ohlcv_cache_hit_skips_refetch(self, monkeypatch):
+        """동일 (ticker, market) 두 번째 호출은 fetch 스킵 (캐시 hit)."""
+        calls = {"n": 0}
+
+        def fake(ticker, days):
+            calls["n"] += 1
+            return self._fake_kr_df()
+
+        monkeypatch.setattr(price_provider, "_fetch_kr_ohlcv", fake)
+
+        price_provider.get_ohlcv("005930", market="KR", days=30)
+        price_provider.get_ohlcv("005930", market="KR", days=180)
+        # 두 번째 호출은 days 가 달라도 같은 (ticker, market) 캐시 hit
+        assert calls["n"] == 1, f"캐시 미적용 — fetch {calls['n']}회 호출됨"
+
+    def test_clear_cache_invalidates_ohlcv_too(self, monkeypatch):
+        """clear_cache() 가 price + OHLCV 캐시 둘 다 비워야 한다."""
+        monkeypatch.setattr(
+            price_provider, "_fetch_kr_ohlcv",
+            lambda t, days: self._fake_kr_df(),
+        )
+        monkeypatch.setattr(price_provider, "_fetch_kr_price", lambda t: 70050.0)
+
+        # 두 캐시에 모두 적재
+        price_provider.get_current_price("005930", market="KR")
+        price_provider.get_ohlcv("005930", market="KR", days=30)
+        assert price_provider.cache_size() > 0
+        assert price_provider.ohlcv_cache_size() > 0
+
+        price_provider.clear_cache()
+        assert price_provider.cache_size() == 0
+        assert price_provider.ohlcv_cache_size() == 0
+
+    def test_get_ohlcv_returns_none_on_fetch_error(self, monkeypatch):
+        """fetch 가 예외 던지면 None 반환 (graceful)."""
+        def fail(_t, _d):
+            raise ConnectionError("offline")
+
+        monkeypatch.setattr(price_provider, "_fetch_kr_ohlcv", fail)
+        assert price_provider.get_ohlcv("005930", market="KR", days=30) is None
+
+    def test_get_ohlcv_rejects_unknown_market(self):
+        """market 이 KR/US 외면 None."""
+        assert price_provider.get_ohlcv("XXX", market="JP") is None
+        assert price_provider.get_ohlcv("", market="KR") is None
+
+
 class TestIntegrationLive:
     """실 네트워크 통합 테스트 — 환경변수 RUN_LIVE=1 일 때만."""
 
@@ -92,3 +168,9 @@ class TestIntegrationLive:
     def test_us_price_returns_positive_float(self):
         price = price_provider.get_current_price("SPY", market="US")
         assert isinstance(price, float) and price > 0
+
+    def test_kr_ohlcv_returns_dataframe(self):
+        df = price_provider.get_ohlcv("005930", market="KR", days=30)
+        assert df is not None and not df.empty
+        assert {"date", "open", "high", "low", "close", "volume"} <= set(df.columns)
+        assert (df["close"] > 0).all()

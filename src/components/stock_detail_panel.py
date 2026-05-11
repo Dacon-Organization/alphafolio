@@ -248,45 +248,14 @@ def render_price_tab(ticker: str, market: str) -> None:
 
 
 def _fetch_ohlcv(ticker: str, market: str, days: int) -> Optional[pd.DataFrame]:
-    """6mo OHLCV. pykrx (KR) / yfinance (US). 실패는 None."""
-    from datetime import datetime, timedelta
+    """OHLCV wrapper — Spec-3 보강 후 price_provider 캐시 공유.
 
-    try:
-        if market == "KR":
-            from pykrx import stock
+    종목상세 가격 탭과 메인 테이블 현재가가 동일 1년+여유분 캐시(_OHLCV_CACHE,
+    5분 TTL) 를 공유한다. 사이드바 "🔄 시세 새로고침" 한 번에 둘 다 무효화.
+    """
+    from src.utils.price_provider import get_ohlcv
 
-            end = datetime.now().strftime("%Y%m%d")
-            start = (datetime.now() - timedelta(days=days + 30)).strftime("%Y%m%d")
-            df = stock.get_market_ohlcv_by_date(start, end, str(ticker).zfill(6))
-            if df is None or df.empty:
-                return None
-            out = pd.DataFrame({
-                "date": df.index,
-                "open": df["시가"].astype(float),
-                "high": df["고가"].astype(float),
-                "low": df["저가"].astype(float),
-                "close": df["종가"].astype(float),
-                "volume": df["거래량"].astype(float),
-            })
-            return out.tail(days).reset_index(drop=True)
-        if market == "US":
-            import yfinance as yf
-
-            df = yf.Ticker(ticker).history(period=f"{max(1, days // 30)}mo")
-            if df is None or df.empty:
-                return None
-            out = pd.DataFrame({
-                "date": df.index,
-                "open": df["Open"].astype(float),
-                "high": df["High"].astype(float),
-                "low": df["Low"].astype(float),
-                "close": df["Close"].astype(float),
-                "volume": df["Volume"].astype(float),
-            })
-            return out.tail(days).reset_index(drop=True)
-    except Exception:
-        return None
-    return None
+    return get_ohlcv(str(ticker), market, days=days)
 
 
 def _render_candlestick(ohlcv: pd.DataFrame, ticker: str) -> None:
