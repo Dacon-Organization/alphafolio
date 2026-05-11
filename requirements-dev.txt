@@ -1,0 +1,7 @@
+# 개발/테스트 전용 의존성 — 배포 환경엔 불필요
+# 설치: pip install -r requirements-dev.txt && playwright install chromium
+
+-r requirements.txt
+
+# Playwright E2E (tests/test_e2e_live_prices.py)
+pytest-playwright>=0.5.0
