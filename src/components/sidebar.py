@@ -90,6 +90,19 @@ def render_sidebar(*, show_filters: bool = False, home_mode: bool = False) -> di
                     parse_meta.get("columns") or {},
                 )
 
+            # Spec-3 보강: 보유 종목 현재가 5분 TTL 캐시 강제 무효화.
+            # 클릭 시 _process_data() 가 다음 cycle 에 force_refresh=True 로 enrich.
+            if st.button(
+                "🔄 시세 새로고침",
+                use_container_width=True,
+                help="현재가 캐시(5분 TTL)를 즉시 비우고 다시 조회합니다.",
+            ):
+                from src.utils.price_provider import clear_cache
+
+                clear_cache()
+                st.session_state["force_price_refresh"] = True
+                st.rerun()
+
             if st.button("🔄 다른 데이터 업로드", use_container_width=True):
                 actions["reset"] = True
 

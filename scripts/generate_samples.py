@@ -121,45 +121,22 @@ def _build_holdings(rng: np.random.Generator) -> pd.DataFrame:
     return pd.DataFrame(rows)
 
 
-def _attach_current_price(holdings: pd.DataFrame, end_date: str) -> pd.DataFrame:
-    """6개월 시계열의 마지막 종가를 current_price로."""
-    base = datetime.strptime(end_date, "%Y%m%d")
-    start_kr = (base - timedelta(days=200)).strftime("%Y%m%d")
-    prices: dict[str, float] = {}
-    print("  현재가 수집 중...")
-    for ticker, _, _ in KR_TICKERS:
-        df = _fetch_kr_ohlcv(ticker, start_kr, end_date)
-        if not df.empty:
-            prices[ticker] = float(df["close"].iloc[-1])
-    for ticker, _, _ in US_TICKERS:
-        df = _fetch_us_ohlcv(
-            ticker,
-            (base - timedelta(days=200)).date().isoformat(),
-            base.date().isoformat(),
-        )
-        if not df.empty:
-            prices[ticker] = float(df["close"].iloc[-1])
-    holdings = holdings.copy()
-    if prices:
-        holdings["current_price"] = holdings["ticker"].map(prices).fillna(holdings["avg_price"])
-    else:
-        # API 미사용 시: 합성 fallback (avg_price ± 15%)
-        rng = np.random.default_rng(RANDOM_SEED + 9)
-        noise = rng.uniform(-0.15, 0.30, size=len(holdings))
-        holdings["current_price"] = holdings["avg_price"] * (1 + noise)
-    return holdings
-
-
 def generate_full(end_date: str = "20260508") -> Path:
+    """sample_full.csv — 보유 현황 + 합성 매수가/수량.
+
+    Spec-3 보강: current_price 컬럼은 더 이상 빌드타임에 첨부하지 않는다.
+    런타임 `src/pipeline/price_enrichment.enrich_with_live_prices` 가
+    분석 진입 직전 KRX/yfinance 실시간 시세로 채우므로 빌드타임 첨부는
+    오히려 stale 위험만 만든다.
+    """
     rng = np.random.default_rng(RANDOM_SEED)
     holdings = _build_holdings(rng)
-    holdings = _attach_current_price(holdings, end_date)
     DATA_DIR.mkdir(exist_ok=True)
     out = DATA_DIR / "sample_full.csv"
     # CSV 헤더에 데이터 출처 메타 (주석 행)
     with out.open("w", encoding="utf-8-sig", newline="") as f:
-        f.write(f"# AlphaFolio 샘플 (생성: {end_date}) — KRX+yfinance+합성 가중치\n")
-        f.write("# 가격·수량은 분석 시연용 합성치 (실제 포지션 아님)\n")
+        f.write(f"# AlphaFolio 샘플 (생성: {end_date}) — 보유 현황만\n")
+        f.write("# 현재가는 런타임에 KRX/yfinance 실시간 시세로 자동 주입됨\n")
         holdings.to_csv(f, index=False)
     print(f"✅ {out}")
     return out

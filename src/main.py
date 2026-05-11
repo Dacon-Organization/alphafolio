@@ -27,6 +27,7 @@ from src.pipeline.analyzer import (
 )
 from src.pipeline.insight_engine import detect_patterns
 from src.pipeline.parser import parse_uploaded
+from src.pipeline.price_enrichment import enrich_with_live_prices
 from src.pipeline.visualizer import select_chart
 from src.utils.theme import hero, inject_global_css
 
@@ -61,6 +62,11 @@ def _parse_cached(path_str: str, filename: str):
 
 
 def _process_data(df: pd.DataFrame) -> dict:
+    # Spec-3 보강: 분석 직전 보유 종목 현재가를 실시간 시세로 주입.
+    # CSV/샘플/직접입력 3개 경로 모두 이 지점을 통과한다.
+    force = bool(st.session_state.pop("force_price_refresh", False))
+    df = enrich_with_live_prices(df, force_refresh=force)
+
     df = analyze_basic(df)
     summary = portfolio_summary(df)
     mode = detect_analysis_mode(df)

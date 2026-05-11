@@ -9,12 +9,13 @@ import pandas as pd
 import streamlit as st
 
 REQUIRED: list[str] = ["ticker", "quantity", "avg_price"]
+# Spec-3 보강: current_price 는 시스템이 실시간 조회로 자동 채우므로
+# CSV 선택 컬럼에서 제거. 사용자가 입력해도 무시된다.
 OPTIONAL: list[str] = [
     "name",
     "market",
     "sector",
     "currency",
-    "current_price",
     "trade_date",
     "side",
     "price",
@@ -27,14 +28,12 @@ EXAMPLE_ROWS: list[dict] = [
         "name": "삼성전자",
         "quantity": 26,
         "avg_price": 104500,
-        "current_price": 104609,
     },
     {
         "ticker": "SPY",
         "name": "SPDR S&P 500",
         "quantity": 42,
         "avg_price": 216.85,
-        "current_price": 731.58,
     },
 ]
 
@@ -56,6 +55,7 @@ def render_upload_guide(*, expanded: bool = False) -> None:
             "인코딩: UTF-8 / EUC-KR / CP949 (자동 감지) · "
             "포맷: CSV / XLSX / TSV / TXT"
         )
+        st.info("💡 `current_price`(현재가) 컬럼은 KRX/yfinance 실시간 조회로 자동 채워집니다.")
 
         st.markdown("**예시 (2행)**")
         st.dataframe(
