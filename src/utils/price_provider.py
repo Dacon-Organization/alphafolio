@@ -4,9 +4,12 @@
 - 외부 호출은 모두 try 블록으로 감싸 fallback 으로 graceful 회복
 - (ticker, market) 5분 ttl 캐시 — Streamlit rerun 시 폭주 방지
 - pykrx/yfinance 미설치 환경에서도 import 자체는 OK (지연 import)
+- Spec-3 보강: OHLCV 캐시 추가 — 종목상세 가격 탭과 메인 테이블 현재가가
+  같은 단일 진실원을 공유. clear_cache() 한 번에 둘 다 무효화.
 
 API:
     get_current_price(ticker, market, *, fallback=None) -> float | None
+    get_ohlcv(ticker, market, *, days=None) -> pd.DataFrame | None
 
 테스트는 monkeypatch 로 _fetch_* 를 결정론적으로 바꿔 검증한다.
 """
@@ -16,9 +19,14 @@ import time
 from datetime import datetime, timedelta
 from typing import Optional
 
+import pandas as pd
+
 # (ticker, market) → (price, fetched_at_epoch)
 _CACHE: dict[tuple[str, str], tuple[float, float]] = {}
+# (ticker, market) → (DataFrame[date,open,high,low,close,volume], fetched_at_epoch)
+_OHLCV_CACHE: dict[tuple[str, str], tuple[pd.DataFrame, float]] = {}
 _TTL_SECONDS = 300  # 5분
+_OHLCV_FETCH_DAYS = 400  # 1년+여유. 종목상세 가격 탭의 최장 기간(1Y) 커버.
 
 
 def _fetch_kr_price(ticker: str) -> Optional[float]:
@@ -42,6 +50,45 @@ def _fetch_us_price(ticker: str) -> Optional[float]:
     if price is None or not (isinstance(price, (int, float)) and price > 0):
         return None
     return float(price)
+
+
+def _fetch_kr_ohlcv(ticker: str, days: int) -> Optional[pd.DataFrame]:
+    """pykrx 로 OHLCV days+여유 만큼 fetch → 표준 컬럼 DataFrame."""
+    from pykrx import stock  # 지연 import
+
+    end = datetime.now().strftime("%Y%m%d")
+    start = (datetime.now() - timedelta(days=days + 30)).strftime("%Y%m%d")
+    df = stock.get_market_ohlcv_by_date(start, end, str(ticker).zfill(6))
+    if df is None or df.empty:
+        return None
+    out = pd.DataFrame({
+        "date": df.index,
+        "open": df["시가"].astype(float),
+        "high": df["고가"].astype(float),
+        "low": df["저가"].astype(float),
+        "close": df["종가"].astype(float),
+        "volume": df["거래량"].astype(float),
+    }).reset_index(drop=True)
+    return out
+
+
+def _fetch_us_ohlcv(ticker: str, days: int) -> Optional[pd.DataFrame]:
+    """yfinance Ticker.history days+여유 → 표준 컬럼 DataFrame."""
+    import yfinance as yf  # 지연 import
+
+    months = max(1, days // 30 + 1)
+    df = yf.Ticker(ticker).history(period=f"{months}mo")
+    if df is None or df.empty:
+        return None
+    out = pd.DataFrame({
+        "date": df.index,
+        "open": df["Open"].astype(float),
+        "high": df["High"].astype(float),
+        "low": df["Low"].astype(float),
+        "close": df["Close"].astype(float),
+        "volume": df["Volume"].astype(float),
+    }).reset_index(drop=True)
+    return out
 
 
 def get_current_price(
@@ -81,10 +128,59 @@ def get_current_price(
     return price
 
 
+def get_ohlcv(
+    ticker: str,
+    market: str,
+    *,
+    days: Optional[int] = None,
+) -> Optional[pd.DataFrame]:
+    """OHLCV DataFrame 조회 (캐시 + 폴백).
+
+    Spec-3 보강 — 종목상세 가격 탭과 enrich 의 현재가가 동일 캐시 원본을
+    공유하도록 한 단일 진실원. 1년+여유분(_OHLCV_FETCH_DAYS) 을 한 번
+    fetch 후 5분 캐시. 호출자는 days 로 tail 만 받는다.
+
+    Args:
+        ticker: 종목 코드
+        market: 'KR' | 'US'
+        days: 반환할 마지막 N영업일. None 이면 캐시 전체.
+
+    Returns:
+        date/open/high/low/close/volume 컬럼 DataFrame. 실패 시 None.
+    """
+    if not ticker or market not in ("KR", "US"):
+        return None
+    key = (ticker, market)
+    cached = _OHLCV_CACHE.get(key)
+    if cached and time.time() - cached[1] < _TTL_SECONDS:
+        df = cached[0]
+    else:
+        try:
+            if market == "KR":
+                df = _fetch_kr_ohlcv(ticker, _OHLCV_FETCH_DAYS)
+            else:
+                df = _fetch_us_ohlcv(ticker, _OHLCV_FETCH_DAYS)
+        except Exception:
+            return None
+        if df is None or df.empty:
+            return None
+        _OHLCV_CACHE[key] = (df, time.time())
+
+    if days is None:
+        return df.copy()
+    return df.tail(days).reset_index(drop=True)
+
+
 def clear_cache() -> None:
-    """테스트·사이드바 새로고침용."""
+    """테스트·사이드바 새로고침용. price + OHLCV 두 캐시 모두 비움."""
     _CACHE.clear()
+    _OHLCV_CACHE.clear()
 
 
 def cache_size() -> int:
+    """price 캐시 항목 수. (OHLCV 캐시는 ohlcv_cache_size 사용)"""
     return len(_CACHE)
+
+
+def ohlcv_cache_size() -> int:
+    return len(_OHLCV_CACHE)
