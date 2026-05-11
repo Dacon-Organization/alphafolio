@@ -1,0 +1,450 @@
+"""Spec-3 종목 상세 패널 — 4탭 (재무 · 공시 · 가격 · 한 줄 진단).
+
+`pages/4_📋_종목상세.py` 의 종목 선택 후 호출. 데이터 누락 시 모든 탭이
+빈 상태 카드로 graceful 동작 (크래시 금지).
+
+Skills 계측은 fundamentals.py 내부에서 처리 (analysis/fundamental-metrics,
+insight/disclosure-anomaly). 본 모듈은 추가로 viz / report 도메인 skill 활용.
+"""
+from __future__ import annotations
+
+from typing import Optional
+
+import pandas as pd
+import streamlit as st
+
+from src.components.skills_badge import skill_badge
+from src.pipeline.fundamentals import (
+    compute_fundamental_metrics,
+    detect_disclosure_anomaly,
+    load_disclosures,
+    load_financials,
+)
+from src.pipeline.skills_trace import record
+from src.utils.price_provider import get_current_price
+
+# 공시 종류별 분류 키워드
+DISCLOSURE_KINDS = {
+    "정기": ["사업보고서", "분기보고서", "반기보고서"],
+    "주요사항": ["주요사항보고서"],
+    "지분": ["임원", "주요주주", "주식보유"],
+    "기타": [],
+}
+
+SEVERITY_TO_FN = {"high": st.error, "medium": st.warning, "low": st.success}
+
+
+# ─── 재무 탭 ────────────────────────────────────────────────────────
+
+
+def render_financials_tab(ticker: str, market: str, current_price: Optional[float]) -> None:
+    """재무 탭 — PER/PBR/ROE/부채비율 + 분기 손익 차트."""
+    fin = load_financials(ticker, market)
+    if not fin:
+        if market == "US":
+            st.info("📭 ETF 또는 펀더멘털 미공시 종목입니다. (공시·가격 탭은 정상 동작)")
+        else:
+            st.info("📭 재무 데이터가 빌드되지 않았습니다. `python scripts/build_fundamentals.py --variant sample` 실행 후 다시 시도해 주세요.")
+        return
+
+    if market == "KR":
+        bs_df = fin.get("bs", pd.DataFrame())
+        is_df = fin.get("is", pd.DataFrame())
+        _render_kr_financials(bs_df, is_df, current_price)
+    elif market == "US":
+        income = fin.get("income", pd.DataFrame())
+        balance = fin.get("balance", pd.DataFrame())
+        _render_us_financials(income, balance)
+
+    skill_badge(["analysis/fundamental-metrics"], prefix="📐")
+
+
+def _render_kr_financials(
+    bs_df: pd.DataFrame, is_df: pd.DataFrame, current_price: Optional[float]
+) -> None:
+    """KR DART 기반 재무 렌더."""
+    # 발행주식수: BS 의 'stock_total_qy' 또는 IS 의 보조 컬럼에서 추출 시도
+    shares = _extract_shares_outstanding(bs_df)
+    metrics = compute_fundamental_metrics(
+        bs_df, is_df, current_price=current_price, shares_outstanding=shares,
+    )
+
+    st.subheader("📊 핵심 지표")
+    cols = st.columns(4)
+    cols[0].metric("PER", _fmt_metric(metrics["per"], "배"))
+    cols[1].metric("PBR", _fmt_metric(metrics["pbr"], "배"))
+    cols[2].metric("ROE", _fmt_metric(metrics["roe"], "%"))
+    cols[3].metric("부채비율", _fmt_metric(metrics["debt_ratio"], "%"))
+
+    if metrics["per"] is None and metrics["pbr"] is None:
+        st.caption("ℹ️ 발행주식수 정보 부족으로 PER/PBR 계산 불가 — ROE/부채비율은 정상.")
+
+    st.divider()
+
+    # 재무상태표 요약 (자산/부채/자본)
+    if not bs_df.empty and "account_nm" in bs_df.columns:
+        total_assets = _account_amount(bs_df, "자산총계")
+        total_liab = _account_amount(bs_df, "부채총계")
+        total_equity = _account_amount(bs_df, "자본총계")
+        st.subheader("💼 재무상태표 요약")
+        cols = st.columns(3)
+        cols[0].metric("자산총계", _fmt_won(total_assets))
+        cols[1].metric("부채총계", _fmt_won(total_liab))
+        cols[2].metric("자본총계", _fmt_won(total_equity))
+
+    # 손익 미니 차트 (매출/영업이익/당기순이익)
+    if not is_df.empty and "account_nm" in is_df.columns:
+        revenue = _account_amount(is_df, "매출액")
+        op_income = _account_amount(is_df, "영업이익")
+        net_income = _account_amount(is_df, "당기순이익")
+        st.subheader("📈 손익 요약")
+        chart_df = pd.DataFrame(
+            {
+                "항목": ["매출액", "영업이익", "당기순이익"],
+                "금액": [revenue or 0, op_income or 0, net_income or 0],
+            }
+        )
+        st.bar_chart(chart_df, x="항목", y="금액", height=240)
+        record("viz/chart-selection", "stock_detail: 손익 막대 차트")
+        record("viz/chart-style", "stock_detail: 손익 단색 막대")
+
+
+def _render_us_financials(income: pd.DataFrame, balance: pd.DataFrame) -> None:
+    """US yfinance 기반 재무 렌더 (ETF는 빈 응답)."""
+    if income.empty and balance.empty:
+        st.info("📭 ETF 또는 펀더멘털 미공시 종목입니다.")
+        return
+    st.subheader("📈 손익 (income)")
+    st.dataframe(income.head(15), use_container_width=True)
+    st.subheader("💼 재무상태표 (balance)")
+    st.dataframe(balance.head(15), use_container_width=True)
+
+
+# ─── 공시 탭 ────────────────────────────────────────────────────────
+
+
+def render_disclosures_tab(ticker: str, market: str) -> None:
+    """공시(KR) / 뉴스(US) 탭."""
+    df = load_disclosures(ticker, market)
+    if df.empty:
+        if market == "US":
+            st.info("📭 뉴스 데이터가 비어있습니다.")
+        else:
+            st.info("📭 공시 데이터가 빌드되지 않았습니다.")
+        return
+
+    if market == "KR":
+        _render_kr_disclosures(df)
+    else:
+        _render_us_news(df)
+
+    skill_badge(["insight/disclosure-anomaly"], prefix="⚠️")
+
+
+def _render_kr_disclosures(df: pd.DataFrame) -> None:
+    """KR 공시 타임라인 + 종류 필터 + 이상 패턴 마커."""
+    if "rcept_dt" in df.columns:
+        df = df.sort_values("rcept_dt", ascending=False).reset_index(drop=True)
+    df = df.head(50)  # UI 부담 줄이려 최근 50건만
+
+    # 이상 패턴 감지
+    anomalies = detect_disclosure_anomaly(df)
+    if anomalies:
+        for a in anomalies:
+            fn = SEVERITY_TO_FN.get(a["severity"], st.info)
+            fn(f"🔴 **{a['type']}** ({a['date']}) — {a['message']}")
+
+    # 종류 필터
+    kinds = list(DISCLOSURE_KINDS.keys())
+    selected = st.multiselect("공시 종류 필터", kinds, default=kinds)
+    work = _filter_by_kind(df, selected)
+
+    if work.empty:
+        st.caption("선택한 종류의 공시가 없습니다.")
+        return
+
+    # 타임라인 표시
+    show_cols = [c for c in ["rcept_dt", "report_nm", "flr_nm"] if c in work.columns]
+    rename = {"rcept_dt": "공시일", "report_nm": "보고서명", "flr_nm": "제출인"}
+    table = work[show_cols].rename(columns=rename)
+    st.dataframe(table, use_container_width=True, hide_index=True, height=420)
+    st.caption(f"최근 {len(work)}건 표시 — 이상 패턴 {len(anomalies)}건 감지")
+
+
+def _render_us_news(df: pd.DataFrame) -> None:
+    """US 뉴스 타임라인."""
+    show_cols = [c for c in ["date", "title", "summary", "link"] if c in df.columns]
+    rename = {"date": "발행일", "title": "제목", "summary": "요약", "link": "원문"}
+    table = df[show_cols].rename(columns=rename)
+    st.dataframe(
+        table,
+        use_container_width=True,
+        hide_index=True,
+        height=420,
+        column_config={
+            "원문": st.column_config.LinkColumn("원문"),
+        } if "원문" in table.columns else None,
+    )
+    st.caption(f"최근 뉴스 {len(df)}건")
+
+
+def _filter_by_kind(df: pd.DataFrame, selected: list[str]) -> pd.DataFrame:
+    """report_nm 키워드 기반 종류 필터."""
+    if "report_nm" not in df.columns or not selected:
+        return df
+    titles = df["report_nm"].astype(str)
+    if "기타" in selected and len(selected) == len(DISCLOSURE_KINDS):
+        return df
+    mask = pd.Series(False, index=df.index)
+    matched = pd.Series(False, index=df.index)
+    for kind, keywords in DISCLOSURE_KINDS.items():
+        if kind == "기타":
+            continue
+        if kind in selected:
+            for kw in keywords:
+                m = titles.str.contains(kw, na=False)
+                mask |= m
+                matched |= m
+        else:
+            for kw in keywords:
+                matched |= titles.str.contains(kw, na=False)
+    if "기타" in selected:
+        mask |= ~matched
+    return df[mask]
+
+
+# ─── 가격 탭 ────────────────────────────────────────────────────────
+
+
+def render_price_tab(ticker: str, market: str) -> None:
+    """가격 탭 — 6개월 OHLCV + 거래량 + 60일 이동평균."""
+    period_label = st.radio(
+        "기간",
+        ["1M", "3M", "6M", "1Y"],
+        index=2,
+        horizontal=True,
+        label_visibility="collapsed",
+        key=f"price_period_{ticker}",
+    )
+    days = {"1M": 30, "3M": 90, "6M": 180, "1Y": 365}[period_label]
+    ohlcv = _fetch_ohlcv(ticker, market, days)
+    if ohlcv is None or ohlcv.empty:
+        st.info("📭 가격 데이터를 불러올 수 없습니다.")
+        return
+
+    _render_candlestick(ohlcv, ticker)
+    record("viz/chart-selection", f"stock_detail: 가격 캔들 {period_label}")
+    record("viz/chart-style", "stock_detail: 양봉/음봉 한국식")
+
+    # 수익률 / MDD 요약
+    closes = ohlcv["close"].astype(float)
+    period_ret = (closes.iloc[-1] / closes.iloc[0] - 1) * 100 if closes.iloc[0] else 0.0
+    running_max = closes.cummax()
+    drawdown = ((closes - running_max) / running_max * 100).min()
+    cols = st.columns(2)
+    cols[0].metric(f"{period_label} 수익률", f"{period_ret:+.2f}%")
+    cols[1].metric(f"{period_label} 최대 낙폭", f"{drawdown:.2f}%")
+
+
+def _fetch_ohlcv(ticker: str, market: str, days: int) -> Optional[pd.DataFrame]:
+    """6mo OHLCV. pykrx (KR) / yfinance (US). 실패는 None."""
+    from datetime import datetime, timedelta
+
+    try:
+        if market == "KR":
+            from pykrx import stock
+
+            end = datetime.now().strftime("%Y%m%d")
+            start = (datetime.now() - timedelta(days=days + 30)).strftime("%Y%m%d")
+            df = stock.get_market_ohlcv_by_date(start, end, str(ticker).zfill(6))
+            if df is None or df.empty:
+                return None
+            out = pd.DataFrame({
+                "date": df.index,
+                "open": df["시가"].astype(float),
+                "high": df["고가"].astype(float),
+                "low": df["저가"].astype(float),
+                "close": df["종가"].astype(float),
+                "volume": df["거래량"].astype(float),
+            })
+            return out.tail(days).reset_index(drop=True)
+        if market == "US":
+            import yfinance as yf
+
+            df = yf.Ticker(ticker).history(period=f"{max(1, days // 30)}mo")
+            if df is None or df.empty:
+                return None
+            out = pd.DataFrame({
+                "date": df.index,
+                "open": df["Open"].astype(float),
+                "high": df["High"].astype(float),
+                "low": df["Low"].astype(float),
+                "close": df["Close"].astype(float),
+                "volume": df["Volume"].astype(float),
+            })
+            return out.tail(days).reset_index(drop=True)
+    except Exception:
+        return None
+    return None
+
+
+def _render_candlestick(ohlcv: pd.DataFrame, ticker: str) -> None:
+    """Plotly candlestick + 60일 MA + 거래량."""
+    import plotly.graph_objects as go
+    from plotly.subplots import make_subplots
+
+    ma60 = ohlcv["close"].rolling(60, min_periods=1).mean()
+    fig = make_subplots(
+        rows=2, cols=1, shared_xaxes=True, vertical_spacing=0.03,
+        row_heights=[0.7, 0.3],
+    )
+    fig.add_trace(
+        go.Candlestick(
+            x=ohlcv["date"], open=ohlcv["open"], high=ohlcv["high"],
+            low=ohlcv["low"], close=ohlcv["close"], name="가격",
+            increasing_line_color="#d24f45",  # 한국식: 양봉=빨강
+            decreasing_line_color="#3865ff",  # 음봉=파랑
+        ),
+        row=1, col=1,
+    )
+    fig.add_trace(
+        go.Scatter(x=ohlcv["date"], y=ma60, name="60일 이동평균", line=dict(color="#888", width=1)),
+        row=1, col=1,
+    )
+    fig.add_trace(
+        go.Bar(x=ohlcv["date"], y=ohlcv["volume"], name="거래량", marker_color="#bbb"),
+        row=2, col=1,
+    )
+    fig.update_layout(
+        height=460, margin=dict(l=10, r=10, t=10, b=10),
+        xaxis_rangeslider_visible=False, showlegend=True,
+        legend=dict(orientation="h", y=1.05),
+    )
+    st.plotly_chart(fig, use_container_width=True)
+
+
+# ─── 한 줄 진단 ───────────────────────────────────────────────────
+
+
+def render_summary_card(ticker: str, market: str, current_price: Optional[float]) -> None:
+    """한 줄 진단 — 펀더멘털 + 공시 + 가격 종합."""
+    record("report/section-specs", "stock_detail: 한 줄 진단")
+
+    # 펀더멘털
+    fin = load_financials(ticker, market)
+    per_label = "PER 정보 없음"
+    if market == "KR" and fin:
+        shares = _extract_shares_outstanding(fin.get("bs", pd.DataFrame()))
+        m = compute_fundamental_metrics(
+            fin.get("bs", pd.DataFrame()),
+            fin.get("is", pd.DataFrame()),
+            current_price=current_price,
+            shares_outstanding=shares,
+        )
+        if m["per"] is not None:
+            per_label = f"PER {m['per']:.1f}"
+        elif m["roe"] is not None:
+            per_label = f"ROE {m['roe']:.1f}%"
+
+    # 공시 이상
+    disc = load_disclosures(ticker, market)
+    anomalies = detect_disclosure_anomaly(disc) if market == "KR" else []
+    if anomalies:
+        worst = max(anomalies, key=lambda a: {"high": 2, "medium": 1, "low": 0}.get(a["severity"], 0))
+        disc_label = f"⚠️ {worst['message']}"
+        severity = worst["severity"]
+    elif market == "KR" and not disc.empty:
+        disc_label = f"최근 공시 {len(disc)}건 (특이 없음)"
+        severity = "low"
+    elif market == "US" and not disc.empty:
+        disc_label = f"최근 뉴스 {len(disc)}건"
+        severity = "low"
+    else:
+        disc_label = "공시·뉴스 정보 없음"
+        severity = "low"
+
+    # 가격
+    ohlcv = _fetch_ohlcv(ticker, market, 180)
+    price_label = "가격 추이 없음"
+    if ohlcv is not None and not ohlcv.empty:
+        first, last = float(ohlcv["close"].iloc[0]), float(ohlcv["close"].iloc[-1])
+        if first:
+            ret = (last / first - 1) * 100
+            price_label = f"6개월 {ret:+.1f}%"
+
+    message = f"**{per_label}** / {disc_label} / {price_label}"
+    SEVERITY_TO_FN.get(severity, st.info)(message)
+
+
+# ─── 메인 엔트리 ──────────────────────────────────────────────────
+
+
+def render(ticker: str, market: str, name: str, current_price: Optional[float] = None) -> None:
+    """4탭 메인 렌더."""
+    record("report/report-flow", "stock_detail: 4탭 진입")
+
+    st.subheader(f"📋 {name} ({ticker}) — {market}")
+    if current_price:
+        st.caption(f"현재가: {current_price:,.0f} {'원' if market == 'KR' else 'USD'}")
+
+    tabs = st.tabs(["📊 재무", "📰 공시·뉴스", "📈 가격", "✨ 한 줄 진단"])
+    with tabs[0]:
+        render_financials_tab(ticker, market, current_price)
+    with tabs[1]:
+        render_disclosures_tab(ticker, market)
+    with tabs[2]:
+        render_price_tab(ticker, market)
+    with tabs[3]:
+        render_summary_card(ticker, market, current_price)
+
+
+# ─── 유틸 ─────────────────────────────────────────────────────────
+
+
+def _account_amount(df: pd.DataFrame, name: str) -> Optional[float]:
+    """KR finstate account_nm 매칭 → thstrm_amount float."""
+    try:
+        if df is None or df.empty or "account_nm" not in df.columns:
+            return None
+        row = df[df["account_nm"].astype(str).str.strip() == name]
+        if row.empty:
+            row = df[df["account_nm"].astype(str).str.contains(name, na=False)]
+        if row.empty:
+            return None
+        raw = str(row.iloc[0].get("thstrm_amount", "")).replace(",", "")
+        if not raw or raw in {"nan", "None", "-"}:
+            return None
+        return float(raw)
+    except Exception:
+        return None
+
+
+def _extract_shares_outstanding(bs_df: pd.DataFrame) -> Optional[float]:
+    """BS 또는 metadata 에서 발행주식수 추출 시도. 없으면 None."""
+    if bs_df is None or bs_df.empty:
+        return None
+    for col in ("stock_total_qy", "발행주식수"):
+        if col in bs_df.columns:
+            try:
+                val = pd.to_numeric(bs_df[col], errors="coerce").dropna().iloc[0]
+                if val > 0:
+                    return float(val)
+            except Exception:
+                continue
+    return None
+
+
+def _fmt_metric(value: Optional[float], suffix: str) -> str:
+    if value is None:
+        return "N/A"
+    return f"{value:,.2f}{suffix}"
+
+
+def _fmt_won(value: Optional[float]) -> str:
+    if value is None:
+        return "N/A"
+    if abs(value) >= 1_000_000_000_000:
+        return f"{value / 1_000_000_000_000:,.2f}조원"
+    if abs(value) >= 100_000_000:
+        return f"{value / 100_000_000:,.0f}억원"
+    return f"{value:,.0f}원"

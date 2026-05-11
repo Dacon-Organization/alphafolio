@@ -13,6 +13,7 @@ import pandas as pd
 import streamlit as st
 
 from src.components.sidebar import apply_filters, render_sidebar
+from src.components import stock_detail_panel
 from src.pipeline.analyzer import analyze_basic
 from src.utils.theme import inject_global_css
 
@@ -217,6 +218,39 @@ def main() -> None:
         with st.expander(f"📭 평가금액 0원 종목 ({len(zero_df)}개)", expanded=False):
             zt, zcfg = _build_display_table(zero_df)
             st.dataframe(zt, use_container_width=True, hide_index=True, column_config=zcfg)
+
+    # ─── 종목 상세 패널 (Spec-3) ──────────────────────────────────
+    st.divider()
+    st.subheader("🔍 종목 상세 패널")
+    if "ticker" not in work.columns or work.empty:
+        st.caption("종목 정보가 없습니다.")
+        return
+
+    # 표시명: "종목명 (티커)" 형식
+    options = work.apply(
+        lambda r: f"{r.get('name', '')} ({r.get('ticker', '')})", axis=1
+    ).tolist()
+    name_to_row = {opt: idx for opt, idx in zip(options, work.index)}
+    default_idx = 0
+    selected_label = st.selectbox(
+        "분석할 종목을 선택하세요",
+        options=options,
+        index=default_idx,
+        key="spec3_selected_label",
+    )
+    sel_row = work.loc[name_to_row[selected_label]]
+    sel_ticker = str(sel_row.get("ticker", ""))
+    sel_market = str(sel_row.get("market", "KR"))
+    sel_name = str(sel_row.get("name", sel_ticker))
+    sel_price = sel_row.get("current_price")
+    try:
+        sel_price = float(sel_price) if pd.notna(sel_price) else None
+    except Exception:
+        sel_price = None
+
+    stock_detail_panel.render(
+        ticker=sel_ticker, market=sel_market, name=sel_name, current_price=sel_price,
+    )
 
 
 if __name__ == "__main__":
