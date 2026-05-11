@@ -21,6 +21,7 @@ from typing import IO, Optional, Union
 import chardet
 import pandas as pd
 
+from src.pipeline.skills_trace import uses_skill
 from src.skills_loader import load_all_skills
 
 ROOT = Path(__file__).resolve().parent.parent.parent
@@ -60,6 +61,7 @@ def _read_any(file: Union[IO[bytes], str, Path], filename: str) -> pd.DataFrame:
     return pd.read_csv(io.StringIO("\n".join(lines)), sep=sep, dtype=str, keep_default_na=False)
 
 
+@uses_skill("parsing/broker-presets")
 def _detect_broker(df: pd.DataFrame) -> Optional[str]:
     """broker-presets.md 의 column_map value 매칭으로 broker 식별.
 
@@ -231,6 +233,13 @@ def _derive_currency(df: pd.DataFrame) -> pd.DataFrame:
     return out
 
 
+@uses_skill(
+    "parsing/file-detection",
+    "parsing/column-mapping",
+    "parsing/normalization",
+    "parsing/data-integrity-check",
+    context_fn=lambda file, filename="": f"parse_uploaded({filename or 'uploaded'})",
+)
 def parse_uploaded(
     file: Union[IO[bytes], str, Path],
     filename: str = "",
