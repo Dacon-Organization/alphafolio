@@ -13,6 +13,7 @@ import pandas as pd
 import streamlit as st
 
 from src.components.sidebar import apply_filters, render_sidebar
+from src.components.skills_badge import skill_badge
 from src.pipeline.analyzer import (
     analyze_basic,
     concentration_risk,
@@ -90,6 +91,13 @@ def _risk_metric_cards(df: pd.DataFrame) -> None:
         f"{cs_vol:.1f}%p" if not pd.isna(cs_vol) else "N/A",
         help="종목별 수익률의 표준편차. 클수록 종목 간 성과 편차가 큼.",
     )
+
+    # 근거 skill 뱃지
+    skill_badge([
+        "analysis/advanced-metrics",
+        "analysis/tax-fee-impact",
+        "analysis/correlation-diversification",
+    ])
 
 
 def _disclaimer() -> None:

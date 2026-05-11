@@ -63,4 +63,8 @@ def render_kpi_cards(summary: dict) -> None:
             )
 
     # 카드 아래 근거 뱃지 (cols 밖, 한 줄로)
-    skill_badge(["analysis/basic-metrics", "analysis/portfolio-metrics"])
+    skill_badge([
+        "analysis/basic-metrics",
+        "analysis/portfolio-metrics",
+        "analysis/currency-rules",
+    ])

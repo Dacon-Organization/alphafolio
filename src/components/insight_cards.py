@@ -27,7 +27,10 @@ def render_insight_cards(cards: list[dict], max_display: int = 3) -> None:
             unsafe_allow_html=True,
         )
         # 각 인사이트 카드 하단에 근거 스킬 뱃지 표시
-        skill_badge(["insight/pattern-rules", "insight/display-rules"], prefix="🔍")
+        skill_badge(
+            ["insight/pattern-rules", "insight/display-rules", "insight/safety-disclaimer"],
+            prefix="🔍",
+        )
 
     if len(cards) > max_display:
         with st.expander(f"인사이트 {len(cards) - max_display}개 더 보기"):
