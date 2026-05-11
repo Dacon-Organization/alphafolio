@@ -278,4 +278,71 @@ pip install -r requirements.txt
 python tests/smoke_e2e.py
 ```
 
-분석 파이프라인 + 샘플 3종 파싱 + ticker_master 자동완성 모두 검증.
+분석 파이프라인 + 샘플 3종 파싱 + ticker_master 자동완성 + Skills 도메인 커버리지 모두 검증.
+
+---
+
+## M9.2 — Skills 활용 가시화 (Spec-2)
+
+평가자에게 "30개 Skill 중 어떤 게 어느 분석에 쓰였는가"를 런타임에 가시화.
+
+### 계측 구조
+
+```
+@uses_skill("analysis/basic-metrics")        ← 데코레이터 자동 계측
+trace.record("report/report-flow", ctx)      ← 명시 호출
+        │
+        ▼
+session_state["skill_usages"]  (테스트 환경은 _local_usages 폴백)
+        │
+   ┌────┼────┐
+   ▼    ▼    ▼
+사이드바  카드/차트  MD 리포트
+패널     뱃지      Skills 섹션
+```
+
+| 영역 | 노출 위치 | 파일 |
+|------|---------|------|
+| 🧩 사이드바 "사용된 Skills (N/25)" | 분석 후 자동 갱신 | `src/components/skills_panel.py` |
+| 📐 KPI 카드 뱃지 | 홈/리스크 KPI 하단 | `src/components/skills_badge.py`, `kpi_cards.py`, `pages/3_⚠️_리스크.py` |
+| 🔍 인사이트 카드 뱃지 | pattern/display/safety | `src/components/insight_cards.py` |
+| 📄 MD 리포트 Skills 섹션 | 마크다운 다운로드 끝 | `pages/5_📄_리포트.py` `_build_skills_section()` |
+
+### 도메인별 활성도 (sample_full 시연 기준)
+
+| 도메인 | 활성/전체 | 메모 |
+|--------|----------|------|
+| parsing | 5/5 | 업로드 시 file-detection ~ data-integrity-check 전수 호출 |
+| analysis | 6/10 | 시계열·거래·배당 의존 4종(benchmarks, correlation-diversification, turnover-holding, income-analysis)은 추가 샘플 로드 시 활성 |
+| viz | 3/3 | chart-selection / chart-style / layout |
+| insight | 3/3 | pattern-rules / display-rules / safety-disclaimer |
+| report | 4/4 | 리포트 페이지 방문 시 report-flow ~ error-handling |
+| **합계** | **17~21/25** | 시연 데이터에 따라 증감 |
+
+### 평가 매핑
+
+| 기능 | 직결 평가 항목 |
+|------|--------------|
+| @uses_skill 데코레이터 + 자동 계측 | 바이브코딩 15점 — 수동 구현 최소화, skill .md 직결 |
+| 사이드바 N/25 카운트 | Skills.md 설계 25점 — 30개(현 25개) skill 활용도 정량 지표 |
+| 뱃지 클릭 → .md 원문 팝업 | 바이브코딩 15점 — 문서 기반 생성 직접 시연 |
+| MD 리포트 Skills 섹션 | 양 항목 — 심사위원 오프라인 검토 자료 |
+
+### 스모크 커버리지 검증
+
+`tests/smoke_e2e.py` 의 `smoke_skills_coverage()` 가 도메인별 목표치를 자동 검증.
+
+```powershell
+$env:PYTHONUTF8=1
+python tests/smoke_e2e.py
+```
+
+기대 출력:
+```
+[M9.2] 활성 skills: 17 (snapshot 전체 17)
+  ✅ parsing: 5/5+
+  ✅ analysis: 6/6+
+  ✅ viz: 3/3+
+  ✅ insight: 3/3+
+  ✅ report: 0/0+   (리포트 페이지 미실행 — 정상)
+```

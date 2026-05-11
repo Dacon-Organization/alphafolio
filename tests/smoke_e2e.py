@@ -18,6 +18,8 @@ from src.pipeline.analyzer import (
 )
 from src.pipeline.insight_engine import detect_patterns
 from src.pipeline.parser import parse_uploaded
+from src.pipeline.skills_trace import reset as skills_reset
+from src.pipeline.skills_trace import snapshot as skills_snapshot
 from src.pipeline.visualizer import select_chart
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -134,17 +136,57 @@ def smoke_ticker_master() -> int:
     return 0 if fail == 0 else 1
 
 
+_DOMAIN_TARGETS = {
+    "parsing": 5,
+    # analysis 10개 중 시계열 의존 4종(benchmarks, correlation-diversification,
+    # turnover-holding, income-analysis)은 본 스모크의 보유 현황 sample 만으로는
+    # 미호출. 거래/시계열/배당 샘플이 추가되면 8~10 까지 활성화 가능.
+    "analysis": 6,
+    "viz": 3,
+    "insight": 3,
+    "report": 0,     # 리포트 페이지 진입은 별도 (이 스모크는 페이지 미실행)
+}
+
+
+def smoke_skills_coverage() -> int:
+    """M9.2 — skills_trace snapshot 이 도메인 목표치를 만족하는지 검증.
+
+    smoke_analysis_pipeline + smoke_3_input_paths 가 먼저 실행되어
+    parser/analyzer/visualizer/insight 호출이 끝났다고 가정.
+    """
+    snap = skills_snapshot()
+    active = {k: v for k, v in snap.items() if v > 0}
+    print(f"[M9.2] 활성 skills: {len(active)} (snapshot 전체 {len(snap)})")
+
+    fail = 0
+    for domain, target in _DOMAIN_TARGETS.items():
+        domain_active = [k for k in active if k.startswith(f"{domain}/")]
+        ok = len(domain_active) >= target
+        mark = "✅" if ok else "❌"
+        print(f"  {mark} {domain}: {len(domain_active)}/{target}+ — "
+              f"{', '.join(sorted(k.split('/')[1] for k in domain_active)) or '(none)'}")
+        if not ok:
+            fail += 1
+    return 0 if fail == 0 else 1
+
+
 def main() -> int:
     print("=" * 60)
-    print("AlphaFolio 통합 Smoke Test (M7 분석 + M9 입력 UX)")
+    print("AlphaFolio 통합 Smoke Test (M7 분석 + M9 입력 UX + M9.2 Skills)")
     print("=" * 60)
+
+    # M9.2: 트레이스 누적이 깨끗한 상태에서 시작
+    skills_reset()
+
     rc1 = smoke_analysis_pipeline()
     print()
     rc2 = smoke_3_input_paths()
     print()
     rc3 = smoke_ticker_master()
     print()
-    total = rc1 + rc2 + rc3
+    rc4 = smoke_skills_coverage()
+    print()
+    total = rc1 + rc2 + rc3 + rc4
     if total == 0:
         print("✅ ALL SMOKE PASSED")
     else:
