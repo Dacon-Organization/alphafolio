@@ -17,12 +17,6 @@ from __future__ import annotations
 
 import os
 import re
-import socket
-import subprocess
-import sys
-import time
-from pathlib import Path
-from typing import Iterator
 
 import pytest
 
@@ -33,85 +27,14 @@ if os.environ.get("RUN_LIVE") != "1":
     )
 
 try:
-    from playwright.sync_api import Page, expect, sync_playwright
+    from playwright.sync_api import Page, expect  # noqa: F401  (Page typing)
 except ImportError:  # pragma: no cover
     pytest.skip(
         "playwright 미설치: `pip install pytest-playwright && playwright install chromium`",
         allow_module_level=True,
     )
 
-
-ROOT = Path(__file__).resolve().parent.parent
-ENTRY = ROOT / "streamlit_app.py"
-_PORT_RANGE = (8701, 8720)
-_BOOT_TIMEOUT_S = 45
-
-
-def _find_free_port() -> int:
-    """Streamlit 가 쓸 사용 가능한 포트 1개."""
-    for port in range(*_PORT_RANGE):
-        with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as s:
-            if s.connect_ex(("127.0.0.1", port)) != 0:
-                return port
-    raise RuntimeError(f"포트 사용 가능 범위 {_PORT_RANGE} 모두 점유됨")
-
-
-def _wait_until_responsive(host: str, port: int, timeout_s: float) -> None:
-    """Streamlit 서버가 응답하기 시작할 때까지 polling."""
-    deadline = time.time() + timeout_s
-    while time.time() < deadline:
-        with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as s:
-            s.settimeout(0.5)
-            if s.connect_ex((host, port)) == 0:
-                return
-        time.sleep(0.5)
-    raise TimeoutError(f"Streamlit @ {host}:{port} {timeout_s}s 내 미응답")
-
-
-@pytest.fixture(scope="session")
-def streamlit_server() -> Iterator[str]:
-    """Streamlit 서버를 별도 프로세스로 띄우고 URL 반환."""
-    port = _find_free_port()
-    proc = subprocess.Popen(
-        [
-            sys.executable, "-m", "streamlit", "run", str(ENTRY),
-            "--server.port", str(port),
-            "--server.headless", "true",
-            "--server.runOnSave", "false",
-            "--browser.gatherUsageStats", "false",
-            "--logger.level", "error",
-        ],
-        cwd=str(ROOT),
-        stdout=subprocess.DEVNULL,
-        stderr=subprocess.DEVNULL,
-    )
-    try:
-        _wait_until_responsive("127.0.0.1", port, _BOOT_TIMEOUT_S)
-        # Streamlit 은 TCP open 후에도 첫 페이지 build 에 1~2초 더 필요
-        time.sleep(2.0)
-        yield f"http://127.0.0.1:{port}"
-    finally:
-        proc.terminate()
-        try:
-            proc.wait(timeout=5)
-        except subprocess.TimeoutExpired:
-            proc.kill()
-
-
-@pytest.fixture
-def page(streamlit_server: str) -> Iterator[Page]:
-    """매 테스트마다 새 브라우저 컨텍스트."""
-    with sync_playwright() as pw:
-        browser = pw.chromium.launch(headless=True)
-        ctx = browser.new_context(viewport={"width": 1400, "height": 900})
-        page = ctx.new_page()
-        page.set_default_timeout(15_000)
-        page.goto(streamlit_server, wait_until="networkidle")
-        try:
-            yield page
-        finally:
-            ctx.close()
-            browser.close()
+# streamlit_server / page fixture 는 tests/conftest.py 에서 제공.
 
 
 # ─── 헬퍼: 샘플 로드 ──────────────────────────────────────────────
