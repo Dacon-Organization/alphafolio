@@ -10,6 +10,9 @@
 API:
     get_current_price(ticker, market, *, fallback=None) -> float | None
     get_ohlcv(ticker, market, *, days=None) -> pd.DataFrame | None
+    get_fundamentals(ticker, market) -> dict | None
+        반환 keys: shares_outstanding, forward_pe, dividend_yield,
+        return_on_equity, debt_to_equity, market_cap
 
 테스트는 monkeypatch 로 _fetch_* 를 결정론적으로 바꿔 검증한다.
 """
@@ -25,6 +28,8 @@ import pandas as pd
 _CACHE: dict[tuple[str, str], tuple[float, float]] = {}
 # (ticker, market) → (DataFrame[date,open,high,low,close,volume], fetched_at_epoch)
 _OHLCV_CACHE: dict[tuple[str, str], tuple[pd.DataFrame, float]] = {}
+# (ticker, market) → (fundamentals_dict, fetched_at_epoch)
+_FUND_CACHE: dict[tuple[str, str], tuple[dict, float]] = {}
 _TTL_SECONDS = 300  # 5분
 _OHLCV_FETCH_DAYS = 400  # 1년+여유. 종목상세 가격 탭의 최장 기간(1Y) 커버.
 
@@ -89,6 +94,28 @@ def _fetch_us_ohlcv(ticker: str, days: int) -> Optional[pd.DataFrame]:
         "volume": df["Volume"].astype(float),
     }).reset_index(drop=True)
     return out
+
+
+def _fetch_yfinance_fundamentals(yf_ticker: str) -> Optional[dict]:
+    """yfinance Ticker.info 에서 펀더멘털 6개 키만 추출.
+
+    KR 종목은 '<6자리>.KS' 형식으로 전달해야 한다.
+    yfinance 미설치 / 응답 부재 시 None.
+    """
+    import yfinance as yf  # 지연 import
+
+    info = yf.Ticker(yf_ticker).info or {}
+    if not info:
+        return None
+    return {
+        "shares_outstanding": info.get("sharesOutstanding"),
+        "forward_pe": info.get("forwardPE"),
+        "trailing_pe": info.get("trailingPE"),
+        "dividend_yield": info.get("dividendYield"),
+        "return_on_equity": info.get("returnOnEquity"),
+        "debt_to_equity": info.get("debtToEquity"),
+        "market_cap": info.get("marketCap"),
+    }
 
 
 def get_current_price(
@@ -171,10 +198,46 @@ def get_ohlcv(
     return df.tail(days).reset_index(drop=True)
 
 
+def get_fundamentals(ticker: str, market: str) -> Optional[dict]:
+    """yfinance Ticker.info 기반 펀더멘털 조회 (캐시).
+
+    Spec-3 보강 — KR 종목 PER/PBR N/A 버그 해결을 위해 신설. DART finstate
+    는 발행주식수를 반환하지 않으므로(`stockTotqyStatus` 별도 호출 필요),
+    더 안정적인 yfinance.info 의 sharesOutstanding 를 단일 진실원으로 채택.
+
+    Args:
+        ticker: KR 6자리 코드 또는 US 심볼
+        market: 'KR' | 'US'
+
+    Returns:
+        dict | None — shares_outstanding / forward_pe / trailing_pe /
+        dividend_yield / return_on_equity / debt_to_equity / market_cap.
+        일부 키는 None 일 수 있다 (yfinance 응답 누락 시).
+    """
+    if not ticker or market not in ("KR", "US"):
+        return None
+    key = (ticker, market)
+    cached = _FUND_CACHE.get(key)
+    if cached and time.time() - cached[1] < _TTL_SECONDS:
+        return dict(cached[0])
+
+    # KR 종목은 yfinance 에서 ".KS" suffix 로 조회
+    yf_ticker = f"{str(ticker).zfill(6)}.KS" if market == "KR" else ticker
+    try:
+        fund = _fetch_yfinance_fundamentals(yf_ticker)
+    except Exception:
+        return None
+    if not fund:
+        return None
+    _FUND_CACHE[key] = (fund, time.time())
+    return dict(fund)
+
+
 def clear_cache() -> None:
-    """테스트·사이드바 새로고침용. price + OHLCV 두 캐시 모두 비움."""
+    """테스트·사이드바 새로고침용. price + OHLCV + fundamentals 모두 비움."""
     _CACHE.clear()
     _OHLCV_CACHE.clear()
+    _FUND_CACHE.clear()
 
 
 def cache_size() -> int:
@@ -184,3 +247,7 @@ def cache_size() -> int:
 
 def ohlcv_cache_size() -> int:
     return len(_OHLCV_CACHE)
+
+
+def fund_cache_size() -> int:
+    return len(_FUND_CACHE)
