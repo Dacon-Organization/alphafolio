@@ -47,24 +47,39 @@ def render_financials_tab(ticker: str, market: str, current_price: Optional[floa
             st.info("📭 재무 데이터가 빌드되지 않았습니다. `python scripts/build_fundamentals.py --variant sample` 실행 후 다시 시도해 주세요.")
         return
 
+    # Spec-3 보강: yfinance 펀더멘털을 단일 진실원으로 사용 — 발행주식수 누락 버그 해결
+    from src.utils.price_provider import get_fundamentals
+
+    yf_fund = get_fundamentals(str(ticker), market)
+
     if market == "KR":
         bs_df = fin.get("bs", pd.DataFrame())
         is_df = fin.get("is", pd.DataFrame())
-        _render_kr_financials(bs_df, is_df, current_price)
+        _render_kr_financials(bs_df, is_df, current_price, yf_fund)
     elif market == "US":
         income = fin.get("income", pd.DataFrame())
         balance = fin.get("balance", pd.DataFrame())
-        _render_us_financials(income, balance)
+        _render_us_financials(income, balance, yf_fund)
 
     skill_badge(["analysis/fundamental-metrics"], prefix="📐")
 
 
 def _render_kr_financials(
-    bs_df: pd.DataFrame, is_df: pd.DataFrame, current_price: Optional[float]
+    bs_df: pd.DataFrame,
+    is_df: pd.DataFrame,
+    current_price: Optional[float],
+    yf_fund: Optional[dict] = None,
 ) -> None:
-    """KR DART 기반 재무 렌더."""
-    # 발행주식수: BS 의 'stock_total_qy' 또는 IS 의 보조 컬럼에서 추출 시도
-    shares = _extract_shares_outstanding(bs_df)
+    """KR DART 기반 재무 렌더.
+
+    발행주식수 우선순위:
+      1. yfinance Ticker.info["sharesOutstanding"]  ← Spec-3 보강 (단일 진실원)
+      2. DART BS 의 "stock_total_qy" 또는 "발행주식수" 컬럼 (fallback)
+    """
+    shares = (yf_fund or {}).get("shares_outstanding") if yf_fund else None
+    if not shares:
+        shares = _extract_shares_outstanding(bs_df)
+
     metrics = compute_fundamental_metrics(
         bs_df, is_df, current_price=current_price, shares_outstanding=shares,
     )
@@ -76,7 +91,21 @@ def _render_kr_financials(
     cols[2].metric("ROE", _fmt_metric(metrics["roe"], "%"))
     cols[3].metric("부채비율", _fmt_metric(metrics["debt_ratio"], "%"))
 
-    if metrics["per"] is None and metrics["pbr"] is None:
+    # 보조 지표 (yfinance) — 있을 때만
+    if yf_fund:
+        sub_cols = st.columns(3)
+        forward_pe = yf_fund.get("forward_pe")
+        div_yield = yf_fund.get("dividend_yield")
+        market_cap = yf_fund.get("market_cap")
+        sub_cols[0].metric("Forward PER", _fmt_metric(forward_pe, "배") if forward_pe else "N/A")
+        # yfinance dividend_yield 는 % 단위 (예: 0.52 = 0.52%)
+        sub_cols[1].metric(
+            "배당수익률",
+            f"{div_yield:.2f}%" if isinstance(div_yield, (int, float)) else "N/A",
+        )
+        sub_cols[2].metric("시가총액", _fmt_won(market_cap) if market_cap else "N/A")
+
+    if metrics["per"] is None and metrics["pbr"] is None and not yf_fund:
         st.caption("ℹ️ 발행주식수 정보 부족으로 PER/PBR 계산 불가 — ROE/부채비율은 정상.")
 
     st.divider()
@@ -109,10 +138,39 @@ def _render_kr_financials(
         record("viz/chart-style", "stock_detail: 손익 단색 막대")
 
 
-def _render_us_financials(income: pd.DataFrame, balance: pd.DataFrame) -> None:
+def _render_us_financials(
+    income: pd.DataFrame,
+    balance: pd.DataFrame,
+    yf_fund: Optional[dict] = None,
+) -> None:
     """US yfinance 기반 재무 렌더 (ETF는 빈 응답)."""
+    # Spec-3 보강: yfinance info 의 핵심 지표 4종을 상단에 metric 카드로 표시
+    if yf_fund:
+        st.subheader("📊 핵심 지표")
+        cols = st.columns(4)
+        trailing_pe = yf_fund.get("trailing_pe") or yf_fund.get("forward_pe")
+        roe = yf_fund.get("return_on_equity")
+        div_yield = yf_fund.get("dividend_yield")
+        debt_eq = yf_fund.get("debt_to_equity")
+        cols[0].metric("PER", _fmt_metric(trailing_pe, "배") if trailing_pe else "N/A")
+        # yfinance ROE 는 비율(0.18 = 18%)
+        cols[1].metric(
+            "ROE",
+            f"{roe * 100:.2f}%" if isinstance(roe, (int, float)) else "N/A",
+        )
+        cols[2].metric(
+            "배당수익률",
+            f"{div_yield:.2f}%" if isinstance(div_yield, (int, float)) else "N/A",
+        )
+        cols[3].metric(
+            "부채/자본",
+            f"{debt_eq:.2f}" if isinstance(debt_eq, (int, float)) else "N/A",
+        )
+        st.divider()
+
     if income.empty and balance.empty:
-        st.info("📭 ETF 또는 펀더멘털 미공시 종목입니다.")
+        if not yf_fund:
+            st.info("📭 ETF 또는 펀더멘털 미공시 종목입니다.")
         return
     st.subheader("📈 손익 (income)")
     st.dataframe(income.head(15), use_container_width=True)

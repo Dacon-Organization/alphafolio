@@ -153,6 +153,94 @@ class TestOhlcvCacheSharing:
         assert price_provider.get_ohlcv("", market="KR") is None
 
 
+class TestFundamentalsCache:
+    """Spec-3 보강 — yfinance Ticker.info 기반 펀더멘털 캐시 검증."""
+
+    _SAMPLE_INFO = {
+        "shares_outstanding": 440_683_873,
+        "forward_pe": 25.6,
+        "trailing_pe": None,
+        "dividend_yield": 0.17,
+        "return_on_equity": 0.0361,
+        "debt_to_equity": 26.31,
+        "market_cap": 19_698_569_707_520,
+    }
+
+    def test_kr_routes_to_ks_suffix(self, monkeypatch):
+        """KR 종목은 yfinance 호출 시 '<6자리>.KS' 형식으로 전달돼야 한다."""
+        captured = {}
+
+        def fake(yf_ticker):
+            captured["yf_ticker"] = yf_ticker
+            return dict(self._SAMPLE_INFO)
+
+        monkeypatch.setattr(price_provider, "_fetch_yfinance_fundamentals", fake)
+        result = price_provider.get_fundamentals("035720", market="KR")
+        assert captured["yf_ticker"] == "035720.KS"
+        assert result["shares_outstanding"] == 440_683_873
+
+    def test_zero_pads_short_kr_ticker(self, monkeypatch):
+        """짧은 KR 코드(예: 5930)도 6자리 zfill 보정."""
+        captured = {}
+
+        def fake(yt):
+            captured["yt"] = yt
+            return dict(self._SAMPLE_INFO)
+
+        monkeypatch.setattr(price_provider, "_fetch_yfinance_fundamentals", fake)
+        price_provider.get_fundamentals("5930", market="KR")
+        assert captured["yt"] == "005930.KS"
+
+    def test_us_ticker_passes_through_unchanged(self, monkeypatch):
+        """US 종목은 yfinance 에 그대로 전달 (suffix 없음)."""
+        captured = {}
+
+        def fake(yt):
+            captured["yt"] = yt
+            return dict(self._SAMPLE_INFO)
+
+        monkeypatch.setattr(price_provider, "_fetch_yfinance_fundamentals", fake)
+        price_provider.get_fundamentals("AAPL", market="US")
+        assert captured["yt"] == "AAPL"
+
+    def test_cache_hit_skips_refetch(self, monkeypatch):
+        """동일 (ticker, market) 두 번째 호출은 fetch 스킵."""
+        calls = {"n": 0}
+
+        def fake(_yt):
+            calls["n"] += 1
+            return dict(self._SAMPLE_INFO)
+
+        monkeypatch.setattr(price_provider, "_fetch_yfinance_fundamentals", fake)
+        price_provider.get_fundamentals("035720", market="KR")
+        price_provider.get_fundamentals("035720", market="KR")
+        assert calls["n"] == 1, f"캐시 미적용 — fetch {calls['n']}회 호출"
+
+    def test_returns_none_on_failure(self, monkeypatch):
+        """fetch 가 예외 던지면 None 반환 (graceful)."""
+        def fail(_yt):
+            raise ConnectionError("offline")
+
+        monkeypatch.setattr(price_provider, "_fetch_yfinance_fundamentals", fail)
+        assert price_provider.get_fundamentals("035720", market="KR") is None
+
+    def test_rejects_unknown_market(self):
+        assert price_provider.get_fundamentals("XXX", market="JP") is None
+        assert price_provider.get_fundamentals("", market="KR") is None
+
+    def test_clear_cache_invalidates_fund_too(self, monkeypatch):
+        """clear_cache() 가 price + OHLCV + fund 세 캐시 모두 비워야 한다."""
+        monkeypatch.setattr(
+            price_provider, "_fetch_yfinance_fundamentals",
+            lambda yt: dict(self._SAMPLE_INFO),
+        )
+        price_provider.get_fundamentals("035720", market="KR")
+        assert price_provider.fund_cache_size() > 0
+
+        price_provider.clear_cache()
+        assert price_provider.fund_cache_size() == 0
+
+
 class TestIntegrationLive:
     """실 네트워크 통합 테스트 — 환경변수 RUN_LIVE=1 일 때만."""
 
@@ -174,3 +262,11 @@ class TestIntegrationLive:
         assert df is not None and not df.empty
         assert {"date", "open", "high", "low", "close", "volume"} <= set(df.columns)
         assert (df["close"] > 0).all()
+
+    def test_kr_fundamentals_returns_shares(self):
+        """KR 종목 발행주식수가 채워져야 한다 (PER/PBR 계산 가능 조건)."""
+        fund = price_provider.get_fundamentals("005930", market="KR")
+        assert fund is not None
+        assert isinstance(fund.get("shares_outstanding"), (int, float))
+        # 삼성전자 ~57억주
+        assert fund["shares_outstanding"] > 1_000_000_000
