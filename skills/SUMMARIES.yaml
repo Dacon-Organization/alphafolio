@@ -1,0 +1,190 @@
+# Skills 친화적 요약 — Spec-3 보강
+#
+# 평가자가 skills_panel 의 expander 안에서 각 skill 이 "무엇을 하는지"
+# 빠르게 이해할 수 있도록 한국어 요약을 별도 파일로 관리.
+# skills/*.md 본문은 영어·한국어 혼재 + 길이가 길어 그대로 표시 시 가독성↓
+#
+# 스키마:
+#   <domain/stem>:
+#     ko:
+#       title:    한국어 표시명 (10~20자)
+#       summary:  핵심 가치 1줄 (40~100자)
+#       when:     활성화 조건 (20~60자)
+#     en:
+#       (작성 시 동일 구조 — 미작성 시 자동으로 "(EN 준비 중)" 표시)
+#     ja:
+#       (작성 시 동일 구조 — 미작성 시 자동으로 "(JP 준비 중)" 표시)
+#
+# 영어/일본어는 후속 PR 에서 점진적 확충 예정 (i18n 확장 구조만 우선 정의).
+
+# ─── parsing 도메인 (5종) ──────────────────────────────────────
+
+parsing/file-detection:
+  ko:
+    title: "파일 형식 자동 감지"
+    summary: "CSV·XLSX·TSV·TXT 등 업로드 파일의 확장자와 인코딩(UTF-8/EUC-KR/CP949)을 자동 판별합니다."
+    when: "사용자가 업로드 탭으로 파일을 올릴 때마다 가장 먼저 실행."
+
+parsing/column-mapping:
+  ko:
+    title: "컬럼명 동의어 매핑"
+    summary: "`종목코드` / `Ticker` / `종목번호` 같은 다양한 표기를 표준 컬럼(ticker, quantity, avg_price)으로 통합합니다."
+    when: "5사 증권사 양식 외에도 자유 양식 CSV 를 자동 인식할 때 실행."
+
+parsing/normalization:
+  ko:
+    title: "데이터 정규화"
+    summary: "수량/가격 문자열의 콤마·통화기호 제거, KR 6자리 zfill, 음수 잔고 보정 등 후처리."
+    when: "컬럼 매핑 후 모든 행을 표준 타입으로 캐스팅하는 단계."
+
+parsing/broker-presets:
+  ko:
+    title: "5사 증권사 양식 사전"
+    summary: "키움·미래에셋·삼성·토스·한국투자 5개사의 보유종목 CSV 헤더를 사전에 등록해 자동 매칭."
+    when: "업로드 시 파일 헤더가 preset과 60% 이상 일치하면 자동 적용."
+
+parsing/data-integrity-check:
+  ko:
+    title: "데이터 무결성 검증"
+    summary: "필수 컬럼 누락 / 음수 수량·가격 / 중복 ticker 등 입력 데이터의 명백한 오류를 감지·경고."
+    when: "정규화 후 분석 시작 직전, 사용자에게 toast 알림."
+
+# ─── analysis 도메인 (11종) ────────────────────────────────────
+
+analysis/basic-metrics:
+  ko:
+    title: "기본 수익률·평가금액"
+    summary: "수익률(%) = (현재가 - 매수가) / 매수가 × 100, 평가금액 = 수량 × 현재가. 가장 단순한 보유 분석."
+    when: "보유 현황 데이터(ticker, quantity, avg_price)가 있으면 항상 실행."
+
+analysis/portfolio-metrics:
+  ko:
+    title: "포트폴리오 합계"
+    summary: "전체 평가금액·총손익·종목별 비중·시장별 비중을 계산해 KPI 카드와 사이드바에 표시."
+    when: "basic-metrics 직후 자동 실행."
+
+analysis/advanced-metrics:
+  ko:
+    title: "고급 지표 — 샤프·MDD·변동성"
+    summary: "거래 내역의 일별 수익률 시계열로 샤프지수·최대낙폭·변동성·베타 등 리스크 조정 성과 계산."
+    when: "거래 내역 CSV가 업로드됐을 때만 활성. 보유 현황만 있으면 자동 스킵."
+
+analysis/benchmarks:
+  ko:
+    title: "벤치마크 비교"
+    summary: "포트폴리오 누적 수익률을 KOSPI·S&P500 등 시장 지수와 동일 기간으로 정렬해 alpha 측정."
+    when: "거래 내역 + 시계열이 6개월 이상일 때 활성."
+
+analysis/benchmark-selection:
+  ko:
+    title: "벤치마크 자동 선택"
+    summary: "보유 종목의 시장 비중에 따라 KR/US/혼합 벤치마크를 자동 선정 (예: KR 70% 이상 → KOSPI 우선)."
+    when: "benchmarks 호출 직전, 사용자 명시 지정 없을 때."
+
+analysis/currency-rules:
+  ko:
+    title: "다중 통화 평가"
+    summary: "KRW·USD 혼합 포트폴리오의 평가금액을 한국원화 기준으로 환산. yfinance 환율 5분 캐시."
+    when: "보유 종목에 KR + US가 모두 있을 때."
+
+analysis/tax-fee-impact:
+  ko:
+    title: "세금·수수료 영향"
+    summary: "양도소득세(국내 22%, 해외 22%)와 거래 수수료를 차감한 실제 실현 수익률을 계산해 표시."
+    when: "거래 내역에 매도(sell) 행이 있을 때 활성."
+
+analysis/correlation-diversification:
+  ko:
+    title: "상관관계·분산 분석"
+    summary: "종목 간 일별 수익률 상관계수 매트릭스를 계산해 분산 효과·집중 위험을 시각화."
+    when: "거래 내역 + 종목 3개 이상 + 시계열 60일 이상."
+
+analysis/income-analysis:
+  ko:
+    title: "배당·인컴 분석"
+    summary: "보유 종목의 연간 배당 수익률(yield)과 분기 배당 일정을 집계해 수동소득 잠재력 평가."
+    when: "yfinance 에서 dividendYield 응답이 있는 종목만 대상."
+
+analysis/turnover-holding:
+  ko:
+    title: "회전율·보유기간"
+    summary: "평균 보유기간·연간 매매 회전율을 계산해 스캘핑/장기투자 스타일을 자동 판별."
+    when: "거래 내역에 buy + sell 짝이 5건 이상."
+
+analysis/fundamental-metrics:
+  ko:
+    title: "펀더멘털 지표 (PER·PBR·ROE)"
+    summary: "yfinance Ticker.info 의 발행주식수·EPS·BPS를 활용해 PER·PBR·ROE·부채비율을 계산."
+    when: "종목상세 페이지의 재무 탭 진입 시 호출."
+
+# ─── viz 도메인 (3종) ──────────────────────────────────────────
+
+viz/chart-selection:
+  ko:
+    title: "차트 종류 자동 선택"
+    summary: "데이터 형태(범주형/시계열/분포)에 맞춰 도넛·막대·캔들·히트맵 등 9종 중 최적 차트 자동 선택."
+    when: "포트폴리오·성과·리스크 페이지의 각 시각화 블록 진입 시."
+
+viz/chart-style:
+  ko:
+    title: "차트 스타일 통일"
+    summary: "한국식 양/음봉(빨강/파랑) · KRW 천단위 콤마 · 다크 테마 컬러 팔레트를 모든 Plotly 차트에 일괄 적용."
+    when: "차트 렌더링 직전 layout 옵션으로 주입."
+
+viz/layout:
+  ko:
+    title: "레이아웃 그리드"
+    summary: "Streamlit `st.columns` 비율과 차트 height를 페이지별로 통일해 일관된 시각적 리듬 유지."
+    when: "각 페이지 main() 함수 진입 시."
+
+# ─── insight 도메인 (4종) ─────────────────────────────────────
+
+insight/pattern-rules:
+  ko:
+    title: "인사이트 패턴 감지"
+    summary: "집중 위험(HHI>2500), 손실 종목 비중, 섹터 편향 등 9종 패턴을 규칙 기반으로 자동 감지."
+    when: "포트폴리오 분석 완료 후 insight 카드 렌더링 직전."
+
+insight/display-rules:
+  ko:
+    title: "인사이트 표시 우선순위"
+    summary: "심각도(high/medium/low) + 사용자 영향도로 정렬해 핵심 인사이트 3건만 메인 화면 노출."
+    when: "pattern-rules 결과를 받아 KPI 카드 아래 렌더링."
+
+insight/safety-disclaimer:
+  ko:
+    title: "투자 안전 고지"
+    summary: "수익률 표시 옆에 '과거 성과 ≠ 미래 보장' 등 규제 준수 문구를 자동 부착."
+    when: "모든 수익률·예측 표시 블록에 자동 주입."
+
+insight/disclosure-anomaly:
+  ko:
+    title: "공시 이상 패턴 감지"
+    summary: "유상증자·자기주식·임원 거래 등 주가 영향이 큰 공시 패턴을 DART 1년치에서 자동 감지."
+    when: "종목상세 페이지의 공시 탭 진입 시."
+
+# ─── report 도메인 (4종) ──────────────────────────────────────
+
+report/report-flow:
+  ko:
+    title: "리포트 생성 흐름"
+    summary: "데이터 → KPI → 차트 → 인사이트 → 종목상세 순서의 표준 리포트 섹션 시퀀스 정의."
+    when: "리포트 페이지(5_리포트) 진입 시."
+
+report/section-specs:
+  ko:
+    title: "섹션별 스펙"
+    summary: "각 섹션(요약/구성/성과/리스크/종목)의 표시 항목·차트·문구 명세를 단일 출처로 관리."
+    when: "리포트 렌더링 및 export 시 참조."
+
+report/export-rules:
+  ko:
+    title: "Markdown·PDF 내보내기"
+    summary: "리포트를 MD·PDF·CSV 로 변환. 차트는 정적 이미지로 임베드, 데이터 표는 마크다운 테이블."
+    when: "사용자가 '리포트 다운로드' 버튼 클릭 시."
+
+report/error-handling:
+  ko:
+    title: "에러 처리·복구"
+    summary: "데이터 누락·API 실패·계산 오류 시 사용자 친화적 메시지로 graceful degradation."
+    when: "리포트 파이프라인의 모든 단계에서 try/except 로 감싸 호출."
