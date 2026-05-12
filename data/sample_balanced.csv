@@ -1,0 +1,10 @@
+﻿# AlphaFolio 페르소나 샘플 — 균형형 — KR/US 분산·섹터 다양
+# 성장과 안정의 혼합. KR 대형주 4종 + US 시장ETF 2종으로 섹터·국가 분산.
+# 생성: 20260512 · 현재가는 런타임 KRX/yfinance 자동 주입
+ticker,name,market,sector,currency,quantity,avg_price
+005930,삼성전자,KR,반도체,KRW,50,61544.54
+035420,NAVER,KR,인터넷,KRW,24,170902.79
+035720,카카오,KR,인터넷,KRW,67,54010.43
+051910,LG화학,KR,화학,KRW,12,385946.28
+SPY,SPDR S&P 500 ETF,US,ETF,USD,18,566.53
+QQQ,Invesco QQQ Trust,US,ETF,USD,13,475.8

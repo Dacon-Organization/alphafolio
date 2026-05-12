@@ -1,12 +1,15 @@
-"""빌드타임: KRX/yfinance/DART 데이터로 샘플 CSV 3종 생성.
+"""빌드타임: KRX/yfinance/DART 데이터로 샘플 CSV 6종 생성.
 
 실행:
-    python scripts/generate_samples.py [--variant full|kr_basic|trades|all]
+    python scripts/generate_samples.py [--variant full|kr_basic|trades|conservative|balanced|aggressive|all]
 
 산출:
-    data/sample_full.csv      — 한국+미국 10종목, 6개월 시계열, 거래내역, 배당
-    data/sample_kr_basic.csv  — 한국 5종목 보유 현황 only
-    data/sample_trades.csv    — 거래내역 + 시계열 (보유 현황 없음)
+    data/sample_full.csv          — 한국+미국 10종목, 6개월 시계열, 거래내역, 배당
+    data/sample_kr_basic.csv      — 한국 5종목 보유 현황 only
+    data/sample_trades.csv        — 거래내역 + 시계열 (보유 현황 없음)
+    data/sample_conservative.csv  — 보수형 페르소나 (대형주·배당·시장ETF 중심)
+    data/sample_balanced.csv      — 균형형 페르소나 (KR+US 분산·섹터 다양)
+    data/sample_aggressive.csv    — 공격형 페르소나 (성장주·테크·집중 비중)
 
 런타임은 이 산출물만 사용. 외부 API 호출은 빌드타임에만.
 """
@@ -173,6 +176,109 @@ def generate_kr_basic(end_date: str = "20260508") -> Path:
     return out
 
 
+# ─── 페르소나 샘플 (Spec-3 보강) ──────────────────────────────────
+#
+# 평가자가 다양한 투자 스타일을 바로 체험할 수 있도록 3종 페르소나 추가.
+# 기존 KR_TICKERS + US_TICKERS 풀에서 페르소나별 종목 선택 + 가중치 차별화.
+# current_price 는 빈 컬럼으로 두고 런타임 price_enrichment 가 채움.
+
+_PERSONA_PROFILES: dict[str, dict] = {
+    "conservative": {
+        "label": "보수형 — 대형주·배당·시장ETF",
+        "description": (
+            "원금 보전 중심. 대형 우량주 1~2종 + 배당 ETF + 광범위 시장 ETF."
+        ),
+        "kr": [
+            # (ticker, name, sector, qty_range, avg_price_range)
+            ("005930", "삼성전자", "반도체", (80, 120), (60000, 80000)),
+            ("005380", "현대차", "자동차", (30, 60), (180000, 220000)),
+        ],
+        "us": [
+            # SCHD: 배당 ETF, VTI: 전체 시장
+            ("SCHD", "Schwab US Dividend ETF", "ETF", (40, 80), (75, 85)),
+            ("VTI", "Vanguard Total Stock", "ETF", (20, 40), (240, 280)),
+        ],
+        "seed_offset": 3,
+    },
+    "balanced": {
+        "label": "균형형 — KR/US 분산·섹터 다양",
+        "description": (
+            "성장과 안정의 혼합. KR 대형주 4종 + US 시장ETF 2종으로 섹터·국가 분산."
+        ),
+        "kr": [
+            ("005930", "삼성전자", "반도체", (40, 60), (60000, 80000)),
+            ("035420", "NAVER", "인터넷", (15, 25), (160000, 200000)),
+            ("035720", "카카오", "인터넷", (60, 90), (40000, 55000)),
+            ("051910", "LG화학", "화학", (8, 14), (380000, 450000)),
+        ],
+        "us": [
+            ("SPY", "SPDR S&P 500 ETF", "ETF", (12, 20), (520, 580)),
+            ("QQQ", "Invesco QQQ Trust", "ETF", (8, 16), (440, 510)),
+        ],
+        "seed_offset": 4,
+    },
+    "aggressive": {
+        "label": "공격형 — 성장주·테크·집중",
+        "description": (
+            "변동성 감수. 반도체·인터넷 성장주 집중 + 성장 ETF QQQ. 종목수 적고 비중 큼."
+        ),
+        "kr": [
+            ("000660", "SK하이닉스", "반도체", (50, 80), (180000, 240000)),
+            ("035720", "카카오", "인터넷", (150, 250), (40000, 55000)),
+            ("035420", "NAVER", "인터넷", (25, 45), (160000, 200000)),
+        ],
+        "us": [
+            ("QQQ", "Invesco QQQ Trust", "ETF", (25, 40), (440, 510)),
+        ],
+        "seed_offset": 5,
+    },
+}
+
+
+def _build_persona_holdings(profile: dict) -> pd.DataFrame:
+    """페르소나 프로필로부터 holdings DataFrame 생성. 외부 API 미사용."""
+    rng = np.random.default_rng(RANDOM_SEED + profile["seed_offset"])
+    rows = []
+    for ticker, name, sector, (q_lo, q_hi), (p_lo, p_hi) in profile["kr"]:
+        rows.append({
+            "ticker": ticker,
+            "name": name,
+            "market": "KR",
+            "sector": sector,
+            "currency": "KRW",
+            "quantity": int(rng.integers(q_lo, q_hi + 1)),
+            "avg_price": float(round(rng.uniform(p_lo, p_hi), 2)),
+        })
+    for ticker, name, sector, (q_lo, q_hi), (p_lo, p_hi) in profile["us"]:
+        rows.append({
+            "ticker": ticker,
+            "name": name,
+            "market": "US",
+            "sector": sector,
+            "currency": "USD",
+            "quantity": int(rng.integers(q_lo, q_hi + 1)),
+            "avg_price": float(round(rng.uniform(p_lo, p_hi), 2)),
+        })
+    return pd.DataFrame(rows)
+
+
+def generate_persona(persona: str, end_date: str = "20260508") -> Path:
+    """페르소나 holdings CSV 생성. current_price 는 런타임 enrich 가 채움."""
+    if persona not in _PERSONA_PROFILES:
+        raise ValueError(f"알 수 없는 페르소나: {persona}")
+    profile = _PERSONA_PROFILES[persona]
+    holdings = _build_persona_holdings(profile)
+    DATA_DIR.mkdir(exist_ok=True)
+    out = DATA_DIR / f"sample_{persona}.csv"
+    with out.open("w", encoding="utf-8-sig", newline="") as f:
+        f.write(f"# AlphaFolio 페르소나 샘플 — {profile['label']}\n")
+        f.write(f"# {profile['description']}\n")
+        f.write(f"# 생성: {end_date} · 현재가는 런타임 KRX/yfinance 자동 주입\n")
+        holdings.to_csv(f, index=False)
+    print(f"✅ {out}")
+    return out
+
+
 def generate_trades(
     end_date: str = "20260508",
     n_trades: int = 35,
@@ -227,7 +333,15 @@ def generate_trades(
 
 def main():
     p = argparse.ArgumentParser()
-    p.add_argument("--variant", choices=["full", "kr_basic", "trades", "all"], default="full")
+    p.add_argument(
+        "--variant",
+        choices=[
+            "full", "kr_basic", "trades",
+            "conservative", "balanced", "aggressive",
+            "personas", "all",
+        ],
+        default="full",
+    )
     p.add_argument("--date", default="20260508", help="기준일 YYYYMMDD")
     args = p.parse_args()
 
@@ -238,6 +352,12 @@ def main():
         generate_kr_basic(args.date)
     if args.variant in ("trades", "all"):
         generate_trades(args.date)
+    if args.variant in ("conservative", "personas", "all"):
+        generate_persona("conservative", args.date)
+    if args.variant in ("balanced", "personas", "all"):
+        generate_persona("balanced", args.date)
+    if args.variant in ("aggressive", "personas", "all"):
+        generate_persona("aggressive", args.date)
 
 
 if __name__ == "__main__":

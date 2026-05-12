@@ -38,6 +38,10 @@ SAMPLE_OPTIONS = {
     "🎯 [기본] 한국+미국 풀 포트폴리오": "sample_full.csv",
     "🎯 [간소] 한국 보유 현황만": "sample_kr_basic.csv",
     "🎯 [거래중심] 매매 내역만": "sample_trades.csv",
+    # Spec-3 보강: 투자자 페르소나 3종 — 평가자가 다양한 스타일을 즉시 체험
+    "🛡️ [보수형] 대형주·배당·시장ETF": "sample_conservative.csv",
+    "⚖️ [균형형] KR/US 분산·섹터 다양": "sample_balanced.csv",
+    "🚀 [공격형] 성장주·테크·집중": "sample_aggressive.csv",
 }
 
 st.set_page_config(
