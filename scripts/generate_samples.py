@@ -98,10 +98,68 @@ def _fetch_us_ohlcv(ticker: str, start: str, end: str) -> pd.DataFrame:
         return pd.DataFrame()
 
 
+def _fetch_current_prices() -> dict[str, float]:
+    """pykrx/yfinance로 현재가 조회. 실패 시 None."""
+    prices: dict[str, float] = {}
+    # KR
+    try:
+        from pykrx import stock
+        from datetime import datetime, timedelta
+        end = datetime.now().strftime("%Y%m%d")
+        start = (datetime.now() - timedelta(days=14)).strftime("%Y%m%d")
+        for ticker, _, _ in KR_TICKERS:
+            try:
+                df = stock.get_market_ohlcv_by_date(start, end, ticker)
+                if df is not None and not df.empty:
+                    prices[ticker] = float(df["종가"].iloc[-1])
+            except Exception:
+                pass
+    except Exception:
+        pass
+    # US
+    try:
+        import yfinance as yf
+        for ticker, _, _ in US_TICKERS:
+            try:
+                info = yf.Ticker(ticker).fast_info
+                price = getattr(info, "last_price", None)
+                if price and price > 0:
+                    prices[ticker] = float(price)
+            except Exception:
+                pass
+    except Exception:
+        pass
+    return prices
+
+
+# 가격 API 없을 때 fallback 기본가격 (2025년 평균 수준)
+_FALLBACK_PRICES: dict[str, float] = {
+    "005930": 346500,  # 삼성전자 (2026-06 기준)
+    "000660": 2371000, # SK하이닉스
+    "035720": 43000,   # 카카오
+    "035420": 269000,  # NAVER
+    "051910": 377500,  # LG화학
+    "005380": 749500,  # 현대차
+    "SPY": 756.0,
+    "QQQ": 738.0,
+    "VTI": 372.0,
+    "SCHD": 32.5,
+}
+
+
 def _build_holdings(rng: np.random.Generator) -> pd.DataFrame:
-    """보유 종목 + 합성 매수가/수량."""
+    """보유 종목 + 합성 매수가/수량.
+
+    현재가의 70~90% 수준에서 avg_price 설정 → 합리적인 수익률(+11~+43%) 구현.
+    avg_price는 KRW 정수, USD 소수점 2자리로 반올림.
+    """
+    current_prices = _fetch_current_prices()
     rows = []
     for ticker, name, sector in KR_TICKERS:
+        cur = current_prices.get(ticker) or _FALLBACK_PRICES.get(ticker, 100000)
+        # 현재가 대비 70~88% 수준의 매수가 (약 14~43% 수익)
+        ratio = float(rng.uniform(0.70, 0.88))
+        avg_price = round(cur * ratio, 0)
         rows.append({
             "ticker": ticker,
             "name": name,
@@ -109,9 +167,12 @@ def _build_holdings(rng: np.random.Generator) -> pd.DataFrame:
             "sector": sector,
             "currency": "KRW",
             "quantity": int(rng.integers(10, 200)),
-            "avg_price": float(rng.uniform(30000, 200000)),
+            "avg_price": avg_price,
         })
     for ticker, name, sector in US_TICKERS:
+        cur = current_prices.get(ticker) or _FALLBACK_PRICES.get(ticker, 100.0)
+        ratio = float(rng.uniform(0.70, 0.88))
+        avg_price = round(cur * ratio, 2)
         rows.append({
             "ticker": ticker,
             "name": name,
@@ -119,7 +180,7 @@ def _build_holdings(rng: np.random.Generator) -> pd.DataFrame:
             "sector": sector,
             "currency": "USD",
             "quantity": int(rng.integers(5, 50)),
-            "avg_price": float(rng.uniform(50, 500)),
+            "avg_price": avg_price,
         })
     return pd.DataFrame(rows)
 

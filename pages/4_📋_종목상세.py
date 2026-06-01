@@ -111,18 +111,17 @@ def _build_display_table(df: pd.DataFrame) -> tuple[pd.DataFrame, dict]:
             help="한국 관습: 양수=빨강, 음수=파랑 (테이블 자체 색상은 Streamlit 제약)",
         )
     if "평가금액" in out.columns:
-        # 한국식 자동 단위 분리는 NumberColumn 미지원 → 별도 텍스트 컬럼 권장
-        col_cfg["평가금액"] = st.column_config.NumberColumn("평가금액", format="₩%,.0f")
+        col_cfg["평가금액"] = st.column_config.NumberColumn("평가금액", format="₩%.0f")
     if "비중(%)" in out.columns:
         col_cfg["비중(%)"] = st.column_config.ProgressColumn(
             "비중(%)", min_value=0.0, max_value=100.0, format="%.1f%%"
         )
     if "수량" in out.columns:
-        col_cfg["수량"] = st.column_config.NumberColumn("수량", format="%,d")
+        col_cfg["수량"] = st.column_config.NumberColumn("수량", format="%.0f")
     if "매수가" in out.columns:
-        col_cfg["매수가"] = st.column_config.NumberColumn("매수가", format="%,.0f")
+        col_cfg["매수가"] = st.column_config.NumberColumn("매수가", format="%.0f")
     if "현재가" in out.columns:
-        col_cfg["현재가"] = st.column_config.NumberColumn("현재가", format="%,.0f")
+        col_cfg["현재가"] = st.column_config.NumberColumn("현재가", format="%.0f")
 
     return out, col_cfg
 

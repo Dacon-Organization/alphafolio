@@ -144,33 +144,33 @@ def render_skills_panel() -> None:
     used = len(active)
 
     if used == 0:
-        with st.expander("🧩 Skills (분석 후 표시)", expanded=False):
-            st.caption("분석을 실행하면 사용된 Skills가 여기 표시됩니다.")
+        st.caption("🧩 Skills: 분석 후 표시됩니다.")
         return
 
-    with st.expander(f"🧩 사용된 Skills ({used}/{total})", expanded=True):
-        # 도메인별 progress bar
-        for domain in _DOMAINS:
-            d_keys = [k for k in all_meta if k.startswith(f"{domain}/")]
-            d_total = len(d_keys)
-            d_used = sum(1 for k in d_keys if usages.get(k, 0) > 0)
-            if d_total == 0:
-                continue
-            st.markdown(f"`{domain}` **{d_used}/{d_total}**")
-            st.progress(d_used / d_total)
+    st.markdown(f"**🧩 사용된 Skills ({used}/{total})**")
 
-        st.divider()
+    # 도메인별 progress bar
+    for domain in _DOMAINS:
+        d_keys = [k for k in all_meta if k.startswith(f"{domain}/")]
+        d_total = len(d_keys)
+        d_used = sum(1 for k in d_keys if usages.get(k, 0) > 0)
+        if d_total == 0:
+            continue
+        st.markdown(f"`{domain}` **{d_used}/{d_total}**")
+        st.progress(d_used / d_total)
 
-        # 사용된 skill — 친화 카드. 사용 횟수 내림차순.
-        sorted_keys = sorted(all_meta.keys(), key=lambda k: -usages.get(k, 0))
-        for key in sorted_keys:
-            meta = all_meta[key]
-            hit = usages.get(key, 0)
-            if hit > 0:
-                with st.expander(f"✅ `{key}` — {hit}회", expanded=False):
-                    _render_skill_card(key, meta, summaries.get(key), hit)
-            else:
-                st.markdown(
-                    f"<span style='color:#666;font-size:0.82em'>⬜ {key}</span>",
-                    unsafe_allow_html=True,
-                )
+    st.divider()
+
+    # 사용된 skill — 친화 카드. 사용 횟수 내림차순.
+    sorted_keys = sorted(all_meta.keys(), key=lambda k: -usages.get(k, 0))
+    for key in sorted_keys:
+        meta = all_meta[key]
+        hit = usages.get(key, 0)
+        if hit > 0:
+            with st.expander(f"✅ `{key}` — {hit}회", expanded=False):
+                _render_skill_card(key, meta, summaries.get(key), hit)
+        else:
+            st.markdown(
+                f"<span style='color:#666;font-size:0.82em'>⬜ {key}</span>",
+                unsafe_allow_html=True,
+            )
