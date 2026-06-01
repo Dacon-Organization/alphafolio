@@ -3,14 +3,33 @@
 스펙: docs/DESIGN.md §5.1
 - 값 자리에 단어 금지 (숫자/통화만)
 - delta는 Stripe식 배지로
+- skill_badge 제거 → help 파라미터 + "계산 방식" dialog 버튼으로 대체
 """
 from __future__ import annotations
 
 import streamlit as st
 
-from src.components.skills_badge import skill_badge
 from src.utils.formatting import format_currency, format_percent, kr_delta_class
 from src.utils.theme import badge, currency_span, kpi_card
+
+
+@st.dialog("💡 수익률 계산 방식", width="large")
+def _how_return_calc() -> None:
+    st.markdown("""
+### 수익률 & 손익 계산
+
+| 지표 | 계산식 |
+|------|--------|
+| **개별 수익률** | (현재가 − 매수평균가) ÷ 매수평균가 × 100 |
+| **개별 평가금액** | 보유수량 × 현재가 |
+| **개별 손익** | 보유수량 × (현재가 − 매수평균가) |
+| **총 손익** | 모든 종목 손익 합산 |
+| **포트폴리오 수익률** | 총 손익 ÷ 총 매수원가 × 100 |
+
+> 💱 **통화 처리**: 미국 주식(USD)은 1달러 = 1,450원 기준으로 환산하여 합산합니다.
+> ⚠️ **세전 기준**: 증권거래세·양도세는 별도 계산이 필요합니다.
+> 📌 **현재가**: 매 분석 시작 시 KRX/yfinance에서 실시간 조회합니다(5분 캐시).
+""")
 
 
 def render_kpi_cards(summary: dict) -> None:
@@ -19,7 +38,6 @@ def render_kpi_cards(summary: dict) -> None:
     pl = summary["total_pl"]
     delta_variant = kr_delta_class(ret)
 
-    # 1. 총 수익률 (%)
     with cols[0]:
         st.markdown(
             kpi_card(
@@ -30,7 +48,6 @@ def render_kpi_cards(summary: dict) -> None:
             unsafe_allow_html=True,
         )
 
-    # 2. 총 손익 (₩)
     with cols[1]:
         st.markdown(
             kpi_card(
@@ -41,14 +58,12 @@ def render_kpi_cards(summary: dict) -> None:
             unsafe_allow_html=True,
         )
 
-    # 3. 보유 종목
     with cols[2]:
         st.markdown(
             kpi_card("보유 종목", f"{summary['stock_count']}종목", None),
             unsafe_allow_html=True,
         )
 
-    # 4. 수익 종목 비율
     with cols[3]:
         if summary["stock_count"] > 0:
             ratio = summary["profitable_ratio"]
@@ -62,9 +77,8 @@ def render_kpi_cards(summary: dict) -> None:
                 unsafe_allow_html=True,
             )
 
-    # 카드 아래 근거 뱃지 (cols 밖, 한 줄로)
-    skill_badge([
-        "analysis/basic-metrics",
-        "analysis/portfolio-metrics",
-        "analysis/currency-rules",
-    ])
+    # 계산 방식 안내 버튼 (한 줄, 우측 정렬)
+    _, btn_col = st.columns([5, 1])
+    with btn_col:
+        if st.button("💡 계산 방식", key="kpi_how_btn", help="수익률·손익 계산 공식 확인"):
+            _how_return_calc()

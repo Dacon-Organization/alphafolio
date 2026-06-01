@@ -14,10 +14,12 @@ from pathlib import Path
 import pandas as pd
 import streamlit as st
 
+from src.components.foreign_flow import render_foreign_flow
 from src.components.header import render_header
 from src.components.insight_cards import render_insight_cards
 from src.components.kpi_cards import render_kpi_cards
 from src.components.manual_entry import render_manual_entry
+from src.components.market_news import render_news_widget
 from src.components.sidebar import render_sidebar
 from src.components.upload_guide import render_upload_guide
 from src.pipeline.analyzer import (
@@ -172,24 +174,53 @@ def main() -> None:
     render_header(state["summary"], state["mode"])
     render_kpi_cards(state["summary"])
 
-    st.markdown("<h2 style='margin-top:32px;'>핵심 인사이트</h2>", unsafe_allow_html=True)
-    render_insight_cards(state["insights"], max_display=3)
+    st.divider()
 
-    st.markdown("<h2 style='margin-top:32px;'>한눈에 보기</h2>", unsafe_allow_html=True)
-    col1, col2 = st.columns(2)
-    with col1:
-        st.caption("종목별 비중")
-        fig = select_chart("portfolio_composition.donut", state["df"])
-        if fig:
-            st.plotly_chart(fig, use_container_width=True, config={"displayModeBar": False})
-    with col2:
-        st.caption("수익률 Top / Bottom")
-        fig = select_chart(
-            "return_analysis.horizontal_bar",
-            state["df"].head(20) if len(state["df"]) > 20 else state["df"],
-        )
-        if fig:
-            st.plotly_chart(fig, use_container_width=True, config={"displayModeBar": False})
+    # ─── 탭 구성: 인사이트 / 차트 / 뉴스 / 외인수급 ─────────────────
+    tab_insight, tab_chart, tab_news, tab_flow = st.tabs([
+        "💡 핵심 인사이트",
+        "📊 한눈에 보기",
+        "📰 뉴스",
+        "🏦 외인·기관 수급",
+    ])
+
+    with tab_insight:
+        render_insight_cards(state["insights"], max_display=5)
+
+    with tab_chart:
+        col1, col2 = st.columns(2)
+        with col1:
+            st.caption("종목별 비중")
+            fig = select_chart("portfolio_composition.donut", state["df"])
+            if fig:
+                st.plotly_chart(fig, use_container_width=True, config={"displayModeBar": False})
+        with col2:
+            st.caption("수익률 Top / Bottom")
+            fig = select_chart(
+                "return_analysis.horizontal_bar",
+                state["df"].head(20) if len(state["df"]) > 20 else state["df"],
+            )
+            if fig:
+                st.plotly_chart(fig, use_container_width=True, config={"displayModeBar": False})
+
+        st.divider()
+        col3, col4 = st.columns(2)
+        with col3:
+            st.caption("섹터 배분")
+            fig = select_chart("sector_allocation.treemap", state["df"])
+            if fig:
+                st.plotly_chart(fig, use_container_width=True, config={"displayModeBar": False})
+        with col4:
+            st.caption("수익 기여도")
+            fig = select_chart("profit_contribution.waterfall", state["df"])
+            if fig:
+                st.plotly_chart(fig, use_container_width=True, config={"displayModeBar": False})
+
+    with tab_news:
+        render_news_widget(state["df"])
+
+    with tab_flow:
+        render_foreign_flow(state["df"])
 
 
 # B-01 fix: 모듈 import 시 자동 main() 호출 제거. streamlit_app.py 가 명시 호출.
