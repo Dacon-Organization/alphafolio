@@ -14,8 +14,10 @@ from pathlib import Path
 import pandas as pd
 import streamlit as st
 
+from src.components.benchmark_widget import render_benchmark_widget
 from src.components.foreign_flow import render_foreign_flow
 from src.components.header import render_header
+from src.components.health_score import render_health_score
 from src.components.insight_cards import render_insight_cards
 from src.components.kpi_cards import render_kpi_cards
 from src.components.manual_entry import render_manual_entry
@@ -159,6 +161,8 @@ def main() -> None:
         st.session_state.df = state["df"]
         st.session_state.analysis_mode = state["mode"]
         st.session_state.stock_count = len(state["df"])
+        # 목표 수익률 게이지용 현재 수익률 저장
+        st.session_state["last_total_return"] = state["summary"].get("total_return_pct", 0.0) or 0.0
 
     actions = render_sidebar(show_filters=False, home_mode=True)
 
@@ -176,12 +180,14 @@ def main() -> None:
 
     st.divider()
 
-    # ─── 탭 구성: 인사이트 / 차트 / 뉴스 / 외인수급 ─────────────────
-    tab_insight, tab_chart, tab_news, tab_flow = st.tabs([
-        "💡 핵심 인사이트",
-        "📊 한눈에 보기",
+    # ─── 탭 구성: 인사이트 / 차트 / 벤치마크 / 건강점수 / 뉴스 / 외인수급 ──
+    tab_insight, tab_chart, tab_bench, tab_health, tab_news, tab_flow = st.tabs([
+        "💡 인사이트",
+        "📊 차트",
+        "📈 벤치마크",
+        "🏥 건강 점수",
         "📰 뉴스",
-        "🏦 외인·기관 수급",
+        "🏦 외인수급",
     ])
 
     with tab_insight:
@@ -215,6 +221,14 @@ def main() -> None:
             fig = select_chart("profit_contribution.waterfall", state["df"])
             if fig:
                 st.plotly_chart(fig, use_container_width=True, config={"displayModeBar": False})
+
+    with tab_bench:
+        render_benchmark_widget(state["df"])
+
+    with tab_health:
+        st.markdown("### 🏥 포트폴리오 건강 점수")
+        st.caption("수익성·분산도·안정성·위험관리 5개 축으로 포트폴리오를 종합 평가합니다.")
+        render_health_score(state["df"], state["summary"])
 
     with tab_news:
         render_news_widget(state["df"])

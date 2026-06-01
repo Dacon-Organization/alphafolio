@@ -106,6 +106,46 @@ def render_sidebar(*, show_filters: bool = False, home_mode: bool = False) -> di
             if st.button("🔄 다른 데이터 업로드", use_container_width=True):
                 actions["reset"] = True
 
+            # ── 목표 수익률 설정 ─────────────────────────────────────
+            st.divider()
+            st.markdown("🎯 **목표 수익률**")
+            target_ret = st.number_input(
+                "목표 (%)",
+                min_value=-50.0,
+                max_value=200.0,
+                value=st.session_state.get("target_return", 15.0),
+                step=1.0,
+                format="%.1f",
+                label_visibility="collapsed",
+                key="sidebar_target_ret",
+            )
+            st.session_state["target_return"] = target_ret
+
+            # 목표 달성률 게이지
+            current_ret = st.session_state.get("last_total_return", 0.0)
+            if target_ret != 0:
+                achievement = min(100.0, max(0.0, current_ret / target_ret * 100))
+            else:
+                achievement = 100.0 if current_ret >= 0 else 0.0
+
+            ach_color = "#22C55E" if achievement >= 100 else (
+                "#F59E0B" if achievement >= 50 else "#EF4444"
+            )
+            st.markdown(
+                f"""<div style="margin:6px 0">
+                <div style="display:flex;justify-content:space-between;font-size:0.8rem;color:#9CA3AF">
+                  <span>달성률</span><span style="color:{ach_color}">{achievement:.0f}%</span>
+                </div>
+                <div style="background:rgba(255,255,255,0.1);border-radius:4px;height:8px;margin-top:4px">
+                  <div style="width:{achievement}%;background:{ach_color};border-radius:4px;height:8px"></div>
+                </div>
+                <div style="font-size:0.78rem;color:#9CA3AF;margin-top:3px">
+                  현재 {current_ret:+.1f}% / 목표 {target_ret:+.1f}%
+                </div>
+                </div>""",
+                unsafe_allow_html=True,
+            )
+
             # ── Skills 패널 (데이터 로드 후, 분析 완료 시 즉시 표시) ──
             st.divider()
             render_skills_panel()
