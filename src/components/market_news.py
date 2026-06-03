@@ -45,7 +45,7 @@ def _load_us_news(ticker: str) -> list[dict]:
 
 def _naver_finance_url(ticker: str) -> str:
     """네이버 금융 종목 뉴스 URL (KR 6자리 → 코드 기반)."""
-    return f"https://finance.naver.com/item/news_news.nhn?code={ticker}"
+    return f"https://finance.naver.com/item/news.naver?code={str(ticker).zfill(6)}"
 
 
 def render_news_widget(df) -> None:
@@ -110,15 +110,35 @@ def render_news_widget(df) -> None:
         if kr_tickers.empty:
             st.caption("국내 종목이 없습니다.")
         else:
-            st.caption(
-                "국내 뉴스는 네이버 금융 실시간 기사로 연결됩니다. "
-                "아래 종목을 클릭하면 해당 종목 뉴스 페이지가 열립니다."
+            from src.utils import naver_finance as nf
+
+            selected_kr = st.selectbox(
+                "종목 선택",
+                options=kr_tickers["ticker"].tolist(),
+                format_func=lambda t: f"{kr_tickers[kr_tickers['ticker']==t]['name'].iloc[0]} ({str(t).zfill(6)})",
+                key="news_kr_select",
+                label_visibility="collapsed",
             )
-            for _, row in kr_tickers.iterrows():
-                ticker = str(row["ticker"]).zfill(6)
-                name = row["name"]
-                url = _naver_finance_url(ticker)
-                st.markdown(
-                    f"- **[{name}]({url})** `{ticker}` — [네이버 금융 뉴스 →]({url})",
-                )
-            st.caption("📌 클릭 시 네이버 금융의 해당 종목 뉴스 페이지로 이동합니다.")
+            ticker6 = str(selected_kr).zfill(6)
+            name = kr_tickers[kr_tickers["ticker"] == selected_kr]["name"].iloc[0]
+
+            with st.spinner(f"{name} 뉴스 불러오는 중…"):
+                articles = nf.get_news(ticker6)
+
+            page_url = _naver_finance_url(ticker6)
+            if articles:
+                for a in articles:
+                    title = a.get("title", "")
+                    date = a.get("date", "")
+                    office = a.get("office", "")
+                    link = a.get("url", "")
+                    meta = " · ".join([x for x in (office, date) if x])
+                    st.markdown(
+                        f"- [{title}]({link}) "
+                        f"<span style='color:#888;font-size:0.82em'>{meta}</span>",
+                        unsafe_allow_html=True,
+                    )
+                st.caption(f"출처: 네이버 금융 (최근 {len(articles)}건) · [전체 뉴스 →]({page_url})")
+            else:
+                st.info(f"{name}의 최근 뉴스를 불러올 수 없습니다.")
+                st.markdown(f"→ [네이버 금융 {name} 뉴스 페이지 열기]({page_url})")

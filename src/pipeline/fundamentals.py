@@ -232,6 +232,7 @@ def detect_disclosure_anomaly(disclosures_df) -> list[dict]:
             "severity": "high",
             "message": "유상증자 발표 — EPS 희석 검토 필요",
             "date": str(row.get("rcept_dt", "")),
+            "rcept_no": str(row.get("rcept_no", "")),
         })
 
     # 패턴 2: 자기주식 취득/처분 (severity=medium)
@@ -242,6 +243,7 @@ def detect_disclosure_anomaly(disclosures_df) -> list[dict]:
             "severity": "medium",
             "message": "자기주식 취득·처분 — 주주환원 또는 우호지분 이슈 가능",
             "date": str(row.get("rcept_dt", "")),
+            "rcept_no": str(row.get("rcept_no", "")),
         })
 
     # 패턴 3: 임원·주요주주 거래 (severity=medium)
@@ -252,6 +254,7 @@ def detect_disclosure_anomaly(disclosures_df) -> list[dict]:
             "severity": "medium",
             "message": f"최근 임원·주주 거래 {len(insider)}건 — 거래 활발",
             "date": str(insider.iloc[0].get("rcept_dt", "")) if not insider.empty else "",
+            "rcept_no": str(insider.iloc[0].get("rcept_no", "")) if not insider.empty else "",
         })
 
     # 동일 (type, date) 중복 제거 — UI 부담 감소

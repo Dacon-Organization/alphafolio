@@ -1,14 +1,15 @@
-"""외인·기관 수급 위젯 — yfinance 기반.
+"""외인·기관 수급 위젯.
 
-- KR 종목: yfinance (.KS 접미사) → 기관/내부자 보유율 + 네이버 금융 링크
+- KR 종목: 네이버 금융 모바일 API → 외국인·기관·개인 순매수 추이 차트 +
+  외국인 보유율 (pykrx 가 KRX 로그인 요구로 막혀 네이버를 단일 진실원으로 채택)
 - US 종목: yfinance → 기관/내부자 보유율 + short ratio
 """
 from __future__ import annotations
 
 import streamlit as st
 
-_NAVER_FRGN_URL = "https://finance.naver.com/item/frgn.nhn?code={code}"
-_NAVER_STOCK_URL = "https://finance.naver.com/item/main.nhn?code={code}"
+_NAVER_FRGN_URL = "https://finance.naver.com/item/frgn.naver?code={code}"
+_NAVER_STOCK_URL = "https://finance.naver.com/item/main.naver?code={code}"
 
 
 @st.cache_data(ttl=600, show_spinner=False)
@@ -52,6 +53,77 @@ def _render_ownership_cards(data: dict) -> None:
     )
 
 
+def _render_kr_flow(ticker6: str, name: str) -> None:
+    """KR 외인·기관·개인 순매수 추이 + 외국인 보유율 (네이버 실데이터)."""
+    from src.utils import naver_finance as nf
+
+    with st.spinner(f"{name} 투자자별 매매동향 조회 중…"):
+        trend = nf.get_trend(ticker6)
+        snap = nf.get_snapshot(ticker6)
+
+    naver_url = _NAVER_FRGN_URL.format(code=ticker6)
+
+    if trend is None or trend.empty:
+        st.info(f"{name}의 매매동향 데이터를 불러올 수 없습니다.")
+        st.markdown(f"→ [네이버 금융에서 외인 보유 현황 확인]({naver_url})")
+        return
+
+    # ── 상단 요약 카드 ───────────────────────────────────────────
+    latest = trend.iloc[-1]
+    fr = snap.get("foreign_rate") if snap else latest.get("foreign_ratio")
+    cols = st.columns(3)
+    cols[0].metric(
+        "외국인 보유율",
+        f"{fr:.2f}%" if isinstance(fr, (int, float)) else "N/A",
+        help="전체 발행주식 중 외국인 보유 비율. 높을수록 외국인 선호 종목.",
+    )
+    cols[1].metric(
+        "외국인 순매수 (최근일)",
+        f"{latest['foreign_net']:+,.0f}주" if latest.get("foreign_net") is not None else "N/A",
+        help="최근 거래일 외국인 순매수 수량(+매수/-매도).",
+    )
+    cols[2].metric(
+        "기관 순매수 (최근일)",
+        f"{latest['organ_net']:+,.0f}주" if latest.get("organ_net") is not None else "N/A",
+        help="최근 거래일 기관 순매수 수량(+매수/-매도).",
+    )
+
+    # ── 순매수 추이 막대 차트 (외국인/기관/개인) ─────────────────
+    import plotly.graph_objects as go
+
+    fig = go.Figure()
+    x = trend["date"]
+    fig.add_trace(go.Bar(x=x, y=trend["foreign_net"], name="외국인", marker_color="#3865ff"))
+    fig.add_trace(go.Bar(x=x, y=trend["organ_net"], name="기관", marker_color="#22C55E"))
+    fig.add_trace(go.Bar(x=x, y=trend["individual_net"], name="개인", marker_color="#F59E0B"))
+    fig.update_layout(
+        barmode="group", height=320,
+        margin=dict(l=10, r=10, t=30, b=10),
+        title="투자자별 순매수 추이 (주)",
+        legend=dict(orientation="h", y=1.12),
+        yaxis_title="순매수 수량",
+    )
+    st.plotly_chart(fig, use_container_width=True)
+
+    # ── 외국인 보유율 추이 라인 ──────────────────────────────────
+    if trend["foreign_ratio"].notna().any():
+        fig2 = go.Figure()
+        fig2.add_trace(go.Scatter(
+            x=x, y=trend["foreign_ratio"], mode="lines+markers",
+            name="외국인 보유율", line=dict(color="#3865ff", width=2),
+        ))
+        fig2.update_layout(
+            height=220, margin=dict(l=10, r=10, t=30, b=10),
+            title="외국인 보유율 추이 (%)", yaxis_title="%",
+        )
+        st.plotly_chart(fig2, use_container_width=True)
+
+    st.caption(
+        f"출처: 네이버 금융 (최근 {len(trend)}거래일) · "
+        f"[외인 보유 추이 상세 →]({naver_url})"
+    )
+
+
 def render_foreign_flow(df) -> None:
     """외인·기관 수급 위젯 렌더."""
     if df is None or df.empty:
@@ -80,33 +152,7 @@ def render_foreign_flow(df) -> None:
             )
             ticker6 = str(selected).zfill(6)
             name = kr[kr["ticker"] == selected]["name"].iloc[0]
-            yf_ticker = f"{ticker6}.KS"
-
-            with st.spinner(f"{name} 보유 구조 조회 중…"):
-                data = _fetch_ownership(yf_ticker)
-
-            if data:
-                st.markdown(f"**{name}** 보유 구조 (출처: Yahoo Finance)")
-                _render_ownership_cards(data)
-
-                st.divider()
-                col_l, col_r = st.columns(2)
-                with col_l:
-                    naver_url = _NAVER_FRGN_URL.format(code=ticker6)
-                    st.markdown(
-                        f"📊 **[네이버 금융 — 외인 보유 추이]({naver_url})**\n\n"
-                        "최근 외인 순매수/순매도 차트 및 보유율 변화를 실시간으로 확인할 수 있습니다."
-                    )
-                with col_r:
-                    krx_url = f"https://data.krx.co.kr/contents/MDC/MDI/mdiLoader/index.cmd?menuId=MDC0201020201"
-                    st.markdown(
-                        f"🏛️ **[KRX 투자자별 매매동향]({krx_url})**\n\n"
-                        "KRX 공식 데이터포털에서 외국인·기관별 일자별 매매동향을 확인하세요."
-                    )
-            else:
-                st.info(f"{name}의 보유 구조 데이터를 불러올 수 없습니다.")
-                naver_url = _NAVER_FRGN_URL.format(code=ticker6)
-                st.markdown(f"→ [네이버 금융에서 외인 보유 현황 확인]({naver_url})")
+            _render_kr_flow(ticker6, name)
 
     with tab_us:
         us = tickers[tickers["market"] == "US"]

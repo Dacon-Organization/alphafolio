@@ -58,7 +58,33 @@ def _read_any(file: Union[IO[bytes], str, Path], filename: str) -> pd.DataFrame:
     text = raw.decode(enc, errors="replace")
     lines = [ln for ln in text.splitlines() if not ln.startswith("#")]
     sep = "\t" if name.endswith(".tsv") else ","
+    # 증권사 export 상단 계좌정보 등 프리앰블 행 자동 스킵 — 헤더 행 탐지
+    lines = _skip_to_header(lines, sep)
     return pd.read_csv(io.StringIO("\n".join(lines)), sep=sep, dtype=str, keep_default_na=False)
+
+
+# 헤더 탐지에 쓰는 표준 컬럼 신호 키워드 (동의어 일부)
+_HEADER_SIGNALS = {
+    "ticker", "종목코드", "종목번호", "코드", "symbol",
+    "name", "종목명", "종목",
+    "quantity", "수량", "보유수량", "잔고수량", "보유주수", "잔고", "qty", "shares",
+    "avg_price", "매수가", "평균단가", "평단가", "매입가", "평균매입가", "매수평균가",
+    "trade_date", "거래일", "side", "매매구분",
+}
+
+
+def _skip_to_header(lines: list[str], sep: str) -> list[str]:
+    """상단 프리앰블(계좌정보 등)을 건너뛰고 실제 헤더 행부터 반환.
+
+    첫 5행 중 셀 값이 표준 컬럼 신호(_HEADER_SIGNALS)와 2개 이상 일치하는
+    첫 행을 헤더로 본다. 못 찾으면 원본 그대로 반환(0행이 헤더).
+    """
+    for idx, line in enumerate(lines[:5]):
+        cells = [c.strip().strip('"').lower() for c in line.split(sep)]
+        hits = sum(1 for c in cells if c in _HEADER_SIGNALS)
+        if hits >= 2:
+            return lines[idx:]
+    return lines
 
 
 @uses_skill("parsing/broker-presets")
@@ -262,9 +288,13 @@ def parse_uploaded(
     df = _normalize_numbers(df)
     df = _derive_market(df)
     df = _derive_currency(df)
-    # ticker 문자열 유지 (leading zero 보존)
+    # ticker 문자열 유지 (leading zero 보존) + 키움식 'A' 접두사 제거
     if "ticker" in df.columns:
         df["ticker"] = df["ticker"].astype(str).str.strip()
+        # 'A005930' → '005930' (A + 6자리 숫자 패턴만)
+        df["ticker"] = df["ticker"].str.replace(
+            r"^[Aa](\d{6})$", r"\1", regex=True
+        )
 
     # matched_columns: 원본→표준 으로 실제 변환된 항목만
     matched_columns: dict[str, str] = {}

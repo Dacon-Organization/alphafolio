@@ -44,50 +44,71 @@ DISCLAIMER_LINES = [
 ]
 
 
-def _build_skills_section() -> str:
-    """Skills snapshot → 마크다운 섹션 문자열 반환."""
-    from pathlib import Path as _Path
-    from src.pipeline.skills_trace import snapshot as _snap
+def _recomm_label(mean: float | None) -> str:
+    """네이버 투자의견 평균(1~5, 높을수록 매수) → 한국어 라벨."""
+    if mean is None:
+        return "-"
+    if mean >= 4.0:
+        return f"적극 매수 ({mean:.1f})"
+    if mean >= 3.0:
+        return f"매수 ({mean:.1f})"
+    if mean >= 2.0:
+        return f"중립 ({mean:.1f})"
+    return f"매도 ({mean:.1f})"
 
-    _SKILLS_ROOT = _Path(__file__).resolve().parent.parent / "skills"
-    _DOMAINS = ["parsing", "analysis", "viz", "insight", "report"]
 
-    usages = _snap()
-    if not usages:
-        return "\n## 📐 본 분석에 사용된 Skills\n\n> 분석 미실행 — Skills 데이터 없음\n"
+def _collect_fundamentals(df: pd.DataFrame) -> pd.DataFrame:
+    """KR 보유 종목별 네이버 실데이터 펀더멘털·컨센서스 수집.
 
-    # skills/ 디렉토리에서 전체 skill 목록 수집
-    all_skills: dict[str, str] = {}  # {path_key: stem}
-    try:
-        for domain_dir in sorted(_SKILLS_ROOT.iterdir()):
-            if not domain_dir.is_dir():
-                continue
-            domain = domain_dir.name
-            for md_file in sorted(domain_dir.glob("*.md")):
-                if md_file.stem.upper() == "INDEX":
-                    continue
-                all_skills[f"{domain}/{md_file.stem}"] = md_file.stem
-    except Exception:
-        pass
+    컬럼: 종목명, 티커, PER, PBR, 외국인보유율, 목표주가, 상승여력, 투자의견.
+    네트워크 실패분은 건너뜀. KR 종목이 없으면 빈 DataFrame.
+    """
+    from src.utils import naver_finance as nf
 
-    total = len(all_skills)
-    used_count = sum(1 for v in usages.values() if v > 0)
+    if "market" not in df.columns or "ticker" not in df.columns:
+        return pd.DataFrame()
+    kr = df[df["market"] == "KR"][["ticker", "name"]].drop_duplicates()
+    rows = []
+    for _, r in kr.iterrows():
+        code = str(r["ticker"]).zfill(6)
+        snap = nf.get_snapshot(code)
+        if not snap:
+            continue
+        price = snap.get("price")
+        target = snap.get("consensus_target")
+        upside = (
+            (target / price - 1) * 100
+            if price and target else None
+        )
+        rows.append({
+            "종목명": r["name"],
+            "티커": code,
+            "PER": snap.get("per"),
+            "PBR": snap.get("pbr"),
+            "외국인보유율": snap.get("foreign_rate"),
+            "목표주가": target,
+            "상승여력": upside,
+            "투자의견": snap.get("consensus_recomm"),
+        })
+    return pd.DataFrame(rows)
 
-    lines = [f"\n## 📐 본 분석에 사용된 Skills\n\n"]
 
-    for domain in _DOMAINS:
-        d_skills = {k: v for k, v in all_skills.items() if k.startswith(f"{domain}/")}
-        used_d = [k for k in d_skills if usages.get(k, 0) > 0]
-        lines.append(f"### {domain} ({len(used_d)}/{len(d_skills)})\n\n")
-        for key in sorted(d_skills.keys(), key=lambda k: -usages.get(k, 0)):
-            hit = usages.get(key, 0)
-            if hit > 0:
-                lines.append(f"- `{key}.md` — {hit}회\n")
-            else:
-                lines.append(f"- ~~`{key}.md`~~ (미사용)\n")
-        lines.append("\n")
-
-    lines.append(f"> 총 {total}개 Skills 중 **{used_count}개** 활용됨\n")
+def _build_fundamentals_section(fund_df: pd.DataFrame) -> str:
+    """펀더멘털·컨센서스 마크다운 섹션 (네이버 금융 실데이터)."""
+    if fund_df is None or fund_df.empty:
+        return ""
+    lines = ["## 5. 종목별 펀더멘털 & 컨센서스 (네이버 금융 실시간)\n\n"]
+    lines.append("| 종목명 | PER | PBR | 외국인 | 목표주가 | 상승여력 | 투자의견 |\n")
+    lines.append("|---|---|---|---|---|---|---|\n")
+    for _, r in fund_df.iterrows():
+        per = f"{r['PER']:.1f}배" if pd.notna(r["PER"]) else "-"
+        pbr = f"{r['PBR']:.2f}배" if pd.notna(r["PBR"]) else "-"
+        fr = f"{r['외국인보유율']:.1f}%" if pd.notna(r["외국인보유율"]) else "-"
+        tgt = f"{r['목표주가']:,.0f}원" if pd.notna(r["목표주가"]) else "-"
+        up = f"{r['상승여력']:+.1f}%" if pd.notna(r["상승여력"]) else "-"
+        rec = _recomm_label(r["투자의견"] if pd.notna(r["투자의견"]) else None)
+        lines.append(f"| {r['종목명']} | {per} | {pbr} | {fr} | {tgt} | {up} | {rec} |\n")
+    lines.append("\n> 출처: 네이버 금융 (증권사 컨센서스 평균). 목표주가·투자의견은 참고 지표입니다.\n\n")
     return "".join(lines)
 
 
@@ -106,6 +127,7 @@ def _build_markdown(
     insights: list[dict],
     conc: dict,
     loss: dict,
+    fund_df: pd.DataFrame | None = None,
 ) -> str:
     """리포트 Markdown 빌드."""
     trace.record("report/section-specs", "7개 섹션(KPI/인사이트/리스크/종목/면책) 빌드")
@@ -195,7 +217,15 @@ def _build_markdown(
         w("| " + " | ".join(cells) + " |\n")
     w("\n")
 
-    w("## 5. 면책 사항\n\n")
+    # 5. 펀더멘털 & 컨센서스 (네이버 실데이터) — KR 종목 있을 때만
+    fund_md = _build_fundamentals_section(fund_df) if fund_df is not None else ""
+    if fund_md:
+        w(fund_md)
+        disclaimer_no = 6
+    else:
+        disclaimer_no = 5
+
+    w(f"## {disclaimer_no}. 면책 사항\n\n")
     for line in DISCLAIMER_LINES:
         w(f"- {line}\n")
     w(f"\n---\n*Generated by AlphaFolio · {now}*\n")
@@ -225,9 +255,12 @@ def main() -> None:
     conc = concentration_risk(df_filtered)
     loss = loss_exposure(df_filtered)
 
+    # 펀더멘털·컨센서스 (네이버 실데이터) — 1회 수집해 MD/UI 공유
+    with st.spinner("증권사 컨센서스·펀더멘털 수집 중…"):
+        fund_df = _collect_fundamentals(df_filtered)
+
     # ─── 헤더 + 다운로드 (우측 정렬) ────────────────────────────
-    md_text = _build_markdown(df_filtered, summary, insights, conc, loss)
-    md_text += _build_skills_section()
+    md_text = _build_markdown(df_filtered, summary, insights, conc, loss, fund_df)
     trace.record("report/export-rules", "MD + CSV 파일명 규칙 + utf-8-sig BOM 적용")
     csv_text = df_filtered.to_csv(index=False, encoding="utf-8-sig")
     filename = st.session_state.get("filename", "(unknown)")
@@ -357,8 +390,30 @@ def main() -> None:
     st.dataframe(show, use_container_width=True, hide_index=True, height=400)
     st.divider()
 
-    # ─── 7. 면책 ────────────────────────────────────────────────
-    st.subheader("7. 면책 사항")
+    # ─── 7. 펀더멘털 & 컨센서스 (네이버 실데이터) ───────────────
+    if fund_df is not None and not fund_df.empty:
+        st.subheader("7. 종목별 펀더멘털 & 컨센서스")
+        st.caption("네이버 금융 실시간 — PER/PBR·외국인 보유율·증권사 목표주가·투자의견")
+        fund_show = fund_df.copy()
+        fund_show["PER"] = fund_show["PER"].map(lambda v: f"{v:.1f}배" if pd.notna(v) else "-")
+        fund_show["PBR"] = fund_show["PBR"].map(lambda v: f"{v:.2f}배" if pd.notna(v) else "-")
+        fund_show["외국인보유율"] = fund_show["외국인보유율"].map(
+            lambda v: f"{v:.1f}%" if pd.notna(v) else "-")
+        fund_show["목표주가"] = fund_show["목표주가"].map(
+            lambda v: f"{v:,.0f}원" if pd.notna(v) else "-")
+        fund_show["상승여력"] = fund_show["상승여력"].map(
+            lambda v: f"{v:+.1f}%" if pd.notna(v) else "-")
+        fund_show["투자의견"] = fund_show["투자의견"].map(_recomm_label)
+        st.dataframe(fund_show, use_container_width=True, hide_index=True)
+        st.caption("📌 목표주가·투자의견은 증권사 컨센서스 평균이며 투자 권유가 아닙니다.")
+        disclaimer_no = 8
+    else:
+        disclaimer_no = 7
+
+    st.divider()
+
+    # ─── 면책 ───────────────────────────────────────────────────
+    st.subheader(f"{disclaimer_no}. 면책 사항")
     for line in DISCLAIMER_LINES:
         st.caption(f"• {line}")
     st.caption(f"*Generated by AlphaFolio · {now}*")

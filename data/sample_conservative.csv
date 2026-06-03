@@ -1,8 +1,8 @@
 ﻿# AlphaFolio 페르소나 샘플 — 보수형 — 대형주·배당·시장ETF
 # 원금 보전 중심. 대형 우량주 1~2종 + 배당 ETF + 광범위 시장 ETF.
-# 생성: 20260512 · 현재가는 런타임 KRX/yfinance 자동 주입
+# 생성: 20260508 · 현재가는 런타임 KRX/yfinance 자동 주입
 ticker,name,market,sector,currency,quantity,avg_price
-005930,삼성전자,KR,반도체,KRW,117,70569.82
-005380,현대차,KR,자동차,KRW,47,210546.01
-SCHD,Schwab US Dividend ETF,US,ETF,USD,68,80.1
-VTI,Vanguard Total Stock,US,ETF,USD,37,271.17
+005930,삼성전자,KR,반도체,KRW,117,344009.0
+005380,현대차,KR,자동차,KRW,47,774548.0
+SCHD,Schwab US Dividend ETF,US,ETF,USD,68,31.78
+VTI,Vanguard Total Stock,US,ETF,USD,37,383.6

@@ -14,7 +14,6 @@ import pandas as pd
 import streamlit as st
 
 from src.components.preset_indicator import render_preset_card
-from src.components.skills_panel import render_skills_panel
 
 ROOT = Path(__file__).resolve().parent.parent.parent  # 프로젝트 루트 (참조용)
 
@@ -146,10 +145,6 @@ def render_sidebar(*, show_filters: bool = False, home_mode: bool = False) -> di
                 unsafe_allow_html=True,
             )
 
-            # ── Skills 패널 (데이터 로드 후, 분析 완료 시 즉시 표시) ──
-            st.divider()
-            render_skills_panel()
-
         # ── 3. 데이터 없는데 홈도 아니면 — 홈으로 안내 ───────────
         else:
             st.info("🏠 홈에서 데이터를 업로드해 주세요.")
@@ -200,10 +195,3 @@ def render_sidebar(*, show_filters: bool = False, home_mode: bool = False) -> di
                 st.rerun()
 
     return actions
-
-
-def render_sidebar_skills() -> None:
-    """Skills 패널만 사이드바에 렌더. _process_data() 이후 별도 호출용."""
-    with st.sidebar:
-        st.divider()
-        render_skills_panel()

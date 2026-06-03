@@ -1,8 +1,8 @@
 ﻿# AlphaFolio 페르소나 샘플 — 공격형 — 성장주·테크·집중
 # 변동성 감수. 반도체·인터넷 성장주 집중 + 성장 ETF QQQ. 종목수 적고 비중 큼.
-# 생성: 20260512 · 현재가는 런타임 KRX/yfinance 자동 주입
+# 생성: 20260508 · 현재가는 런타임 KRX/yfinance 자동 주입
 ticker,name,market,sector,currency,quantity,avg_price
-000660,SK하이닉스,KR,반도체,KRW,53,225220.13
-035720,카카오,KR,인터넷,KRW,224,46977.71
-035420,NAVER,KR,인터넷,KRW,27,198674.07
-QQQ,Invesco QQQ Trust,US,ETF,USD,26,462.45
+000660,SK하이닉스,KR,반도체,KRW,53,2556201.0
+035720,카카오,KR,인터넷,KRW,224,40278.0
+035420,NAVER,KR,인터넷,KRW,27,321480.0
+QQQ,Invesco QQQ Trust,US,ETF,USD,26,677.74

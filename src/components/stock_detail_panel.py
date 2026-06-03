@@ -13,7 +13,6 @@ from typing import Optional
 import pandas as pd
 import streamlit as st
 
-from src.components.skills_badge import skill_badge
 from src.pipeline.fundamentals import (
     compute_fundamental_metrics,
     detect_disclosure_anomaly,
@@ -32,6 +31,13 @@ DISCLOSURE_KINDS = {
 }
 
 SEVERITY_TO_FN = {"high": st.error, "medium": st.warning, "low": st.success}
+
+# 공시 이상 패턴 type → 한국어 라벨 (영문 type 직접 노출 방지)
+ANOMALY_LABELS = {
+    "rights_offering": "⚠️ 유상증자",
+    "large_treasury": "🔵 자기주식 취득·처분",
+    "insider_trading": "🔵 임원·주요주주 거래",
+}
 
 
 # ─── 재무 탭 ────────────────────────────────────────────────────────
@@ -55,58 +61,66 @@ def render_financials_tab(ticker: str, market: str, current_price: Optional[floa
     if market == "KR":
         bs_df = fin.get("bs", pd.DataFrame())
         is_df = fin.get("is", pd.DataFrame())
-        _render_kr_financials(bs_df, is_df, current_price, yf_fund)
+        _render_kr_financials(ticker, bs_df, is_df, current_price, yf_fund)
     elif market == "US":
         income = fin.get("income", pd.DataFrame())
         balance = fin.get("balance", pd.DataFrame())
         _render_us_financials(income, balance, yf_fund)
 
-    skill_badge(["analysis/fundamental-metrics"], prefix="📐")
-
 
 def _render_kr_financials(
+    ticker: str,
     bs_df: pd.DataFrame,
     is_df: pd.DataFrame,
     current_price: Optional[float],
     yf_fund: Optional[dict] = None,
 ) -> None:
-    """KR DART 기반 재무 렌더.
+    """KR 재무 렌더 — 네이버 실시간 지표(PER/PBR) + DART 3개년 추세.
 
-    발행주식수 우선순위:
-      1. yfinance Ticker.info["sharesOutstanding"]  ← Spec-3 보강 (단일 진실원)
-      2. DART BS 의 "stock_total_qy" 또는 "발행주식수" 컬럼 (fallback)
+    핵심 지표 우선순위:
+      1. 네이버 금융 모바일 API (per/pbr/eps/bps — 실시간 시세 반영)
+      2. DART finstate + 발행주식수 로 계산 (fallback)
     """
+    from src.utils import naver_finance as nf
+
+    snap = nf.get_snapshot(ticker) or {}
+
+    # 발행주식수 fallback (네이버 PER/PBR 가 우선이라 보통 미사용)
     shares = (yf_fund or {}).get("shares_outstanding") if yf_fund else None
     if not shares:
         shares = _extract_shares_outstanding(bs_df)
-
     metrics = compute_fundamental_metrics(
         bs_df, is_df, current_price=current_price, shares_outstanding=shares,
     )
 
+    # 네이버 지표 우선, 없으면 DART 계산값
+    per = snap.get("per") if snap.get("per") is not None else metrics["per"]
+    pbr = snap.get("pbr") if snap.get("pbr") is not None else metrics["pbr"]
+
     st.subheader("📊 핵심 지표")
     cols = st.columns(4)
-    cols[0].metric("PER", _fmt_metric(metrics["per"], "배"))
-    cols[1].metric("PBR", _fmt_metric(metrics["pbr"], "배"))
-    cols[2].metric("ROE", _fmt_metric(metrics["roe"], "%"))
+    cols[0].metric("PER", _fmt_metric(per, "배"), help="주가수익비율 — 네이버 금융 실시간 기준")
+    cols[1].metric("PBR", _fmt_metric(pbr, "배"), help="주가순자산비율")
+    cols[2].metric("ROE", _fmt_metric(metrics["roe"], "%"), help="자기자본이익률 (DART 재무제표)")
     cols[3].metric("부채비율", _fmt_metric(metrics["debt_ratio"], "%"))
 
-    # 보조 지표 (yfinance) — 있을 때만
-    if yf_fund:
-        sub_cols = st.columns(3)
-        forward_pe = yf_fund.get("forward_pe")
-        div_yield = yf_fund.get("dividend_yield")
-        market_cap = yf_fund.get("market_cap")
-        sub_cols[0].metric("Forward PER", _fmt_metric(forward_pe, "배") if forward_pe else "N/A")
-        # yfinance dividend_yield 는 % 단위 (예: 0.52 = 0.52%)
-        sub_cols[1].metric(
-            "배당수익률",
-            f"{div_yield:.2f}%" if isinstance(div_yield, (int, float)) else "N/A",
-        )
-        sub_cols[2].metric("시가총액", _fmt_won(market_cap) if market_cap else "N/A")
+    # 보조 지표 (네이버) — EPS/BPS/배당수익률/목표주가
+    sub = st.columns(4)
+    sub[0].metric("EPS", _fmt_won(snap.get("eps")) if snap.get("eps") else "N/A")
+    sub[1].metric("BPS", _fmt_won(snap.get("bps")) if snap.get("bps") else "N/A")
+    dy = snap.get("dividend_yield")
+    sub[2].metric("배당수익률", f"{dy:.2f}%" if isinstance(dy, (int, float)) else "N/A")
+    tgt = snap.get("consensus_target")
+    sub[3].metric(
+        "목표주가(컨센서스)",
+        _fmt_won(tgt) if tgt else "N/A",
+        help="증권사 목표주가 평균",
+    )
 
-    if metrics["per"] is None and metrics["pbr"] is None and not yf_fund:
-        st.caption("ℹ️ 발행주식수 정보 부족으로 PER/PBR 계산 불가 — ROE/부채비율은 정상.")
+    if per is None and pbr is None:
+        st.caption("ℹ️ PER/PBR 데이터를 불러올 수 없습니다 — ROE/부채비율은 정상.")
+    else:
+        st.caption("📌 PER·PBR·EPS·BPS·목표주가는 네이버 금융 실시간 데이터 기준입니다.")
 
     st.divider()
 
@@ -120,22 +134,78 @@ def _render_kr_financials(
         cols[0].metric("자산총계", _fmt_won(total_assets))
         cols[1].metric("부채총계", _fmt_won(total_liab))
         cols[2].metric("자본총계", _fmt_won(total_equity))
+        # 자산 = 부채 + 자본 구성 비율 막대 (가로 스택)
+        if total_assets and total_liab is not None and total_equity is not None:
+            _render_capital_structure(total_liab, total_equity)
 
-    # 손익 미니 차트 (매출/영업이익/당기순이익)
+    # 손익 3개년 추세 (매출/영업이익/당기순이익 라인)
     if not is_df.empty and "account_nm" in is_df.columns:
-        revenue = _account_amount(is_df, "매출액")
-        op_income = _account_amount(is_df, "영업이익")
-        net_income = _account_amount(is_df, "당기순이익")
-        st.subheader("📈 손익 요약")
-        chart_df = pd.DataFrame(
-            {
-                "항목": ["매출액", "영업이익", "당기순이익"],
-                "금액": [revenue or 0, op_income or 0, net_income or 0],
-            }
-        )
+        st.subheader("📈 손익 추세 (최근 3개년)")
+        _render_income_trend(is_df)
+        record("viz/chart-selection", "stock_detail: 손익 3개년 추세")
+
+
+def _render_capital_structure(total_liab: float, total_equity: float) -> None:
+    """부채/자본 구성 가로 스택 막대 — 재무 건전성 한눈에."""
+    import plotly.graph_objects as go
+
+    total = total_liab + total_equity
+    if total <= 0:
+        return
+    fig = go.Figure()
+    fig.add_trace(go.Bar(
+        y=["자본 구성"], x=[total_equity], orientation="h", name="자본",
+        marker_color="#22C55E",
+        text=f"자본 {total_equity / total * 100:.0f}%", textposition="inside",
+    ))
+    fig.add_trace(go.Bar(
+        y=["자본 구성"], x=[total_liab], orientation="h", name="부채",
+        marker_color="#F59E0B",
+        text=f"부채 {total_liab / total * 100:.0f}%", textposition="inside",
+    ))
+    fig.update_layout(
+        barmode="stack", height=130, margin=dict(l=10, r=10, t=10, b=10),
+        showlegend=True, legend=dict(orientation="h", y=1.3),
+        xaxis=dict(showticklabels=False),
+    )
+    st.plotly_chart(fig, use_container_width=True)
+
+
+def _render_income_trend(is_df: pd.DataFrame) -> None:
+    """매출액·영업이익·당기순이익 3개년 추세 라인 차트."""
+    import plotly.graph_objects as go
+
+    items = [("매출액", "#3865ff"), ("영업이익", "#22C55E"), ("당기순이익", "#F59E0B")]
+    periods = _period_labels(is_df)
+    if not periods:
+        # 라벨 추출 실패 시 단년 막대로 폴백
+        chart_df = pd.DataFrame({
+            "항목": [n for n, _ in items],
+            "금액": [_account_amount(is_df, n) or 0 for n, _ in items],
+        })
         st.bar_chart(chart_df, x="항목", y="금액", height=240)
-        record("viz/chart-selection", "stock_detail: 손익 막대 차트")
-        record("viz/chart-style", "stock_detail: 손익 단색 막대")
+        return
+
+    fig = go.Figure()
+    has_data = False
+    for name, color in items:
+        series = _account_series_3y(is_df, name)
+        if series and any(v is not None for v in series):
+            ydata = [v / 1_0000_0000 if v is not None else None for v in series]  # 억원
+            fig.add_trace(go.Scatter(
+                x=periods, y=ydata, mode="lines+markers", name=name,
+                line=dict(color=color, width=2.5),
+            ))
+            has_data = True
+    if not has_data:
+        st.caption("손익 추세 데이터가 없습니다.")
+        return
+    fig.update_layout(
+        height=300, margin=dict(l=10, r=10, t=20, b=10),
+        yaxis_title="억원", legend=dict(orientation="h", y=1.12),
+    )
+    st.plotly_chart(fig, use_container_width=True)
+    st.caption("출처: DART 재무제표 (연결 기준)")
 
 
 def _render_us_financials(
@@ -196,8 +266,6 @@ def render_disclosures_tab(ticker: str, market: str) -> None:
     else:
         _render_us_news(df)
 
-    skill_badge(["insight/disclosure-anomaly"], prefix="⚠️")
-
 
 def _render_kr_disclosures(df: pd.DataFrame) -> None:
     """KR 공시 타임라인 + 종류 필터 + 이상 패턴 마커."""
@@ -211,7 +279,17 @@ def _render_kr_disclosures(df: pd.DataFrame) -> None:
     if anomalies:
         for a in anomalies:
             fn = SEVERITY_TO_FN.get(a["severity"], st.info)
-            fn(f"🔴 **{a['type']}** ({a['date']}) — {a['message']}")
+            label = ANOMALY_LABELS.get(a["type"], a["type"])
+            date = a.get("date", "")
+            date_fmt = (
+                f"{date[:4]}.{date[4:6]}.{date[6:8]}" if len(date) == 8 else date
+            )
+            rcept = a.get("rcept_no", "")
+            link = (
+                f" · [DART 원문 →](https://dart.fss.or.kr/dsaf001/main.do?rcpNo={rcept})"
+                if rcept and rcept not in {"nan", "None", ""} else ""
+            )
+            fn(f"**{label}** ({date_fmt}) — {a['message']}{link}")
 
     # 종류 필터
     kinds = list(DISCLOSURE_KINDS.keys())
@@ -222,12 +300,27 @@ def _render_kr_disclosures(df: pd.DataFrame) -> None:
         st.caption("선택한 종류의 공시가 없습니다.")
         return
 
-    # 타임라인 표시
-    show_cols = [c for c in ["rcept_dt", "report_nm", "flr_nm"] if c in work.columns]
+    # 타임라인 표시 — rcept_no 로 DART 정식 원문 링크 생성 (신뢰도 확보)
+    work = work.copy()
+    if "rcept_no" in work.columns:
+        work["원문"] = work["rcept_no"].apply(
+            lambda r: f"https://dart.fss.or.kr/dsaf001/main.do?rcpNo={str(r).strip()}"
+            if r is not None and str(r).strip() not in {"", "nan", "None"} else None
+        )
+    show_cols = [c for c in ["rcept_dt", "report_nm", "flr_nm", "원문"] if c in work.columns]
     rename = {"rcept_dt": "공시일", "report_nm": "보고서명", "flr_nm": "제출인"}
     table = work[show_cols].rename(columns=rename)
-    st.dataframe(table, use_container_width=True, hide_index=True, height=420)
-    st.caption(f"최근 {len(work)}건 표시 — 이상 패턴 {len(anomalies)}건 감지")
+    col_config = None
+    if "원문" in table.columns:
+        col_config = {"원문": st.column_config.LinkColumn("원문", display_text="📄 DART")}
+    st.dataframe(
+        table, use_container_width=True, hide_index=True, height=420,
+        column_config=col_config,
+    )
+    st.caption(
+        f"최근 {len(work)}건 표시 — 이상 패턴 {len(anomalies)}건 감지 · "
+        "원문 링크는 금융감독원 전자공시(DART) 정식 페이지로 연결됩니다."
+    )
 
 
 def _render_us_news(df: pd.DataFrame) -> None:
@@ -358,21 +451,27 @@ def render_summary_card(ticker: str, market: str, current_price: Optional[float]
     """한 줄 진단 — 펀더멘털 + 공시 + 가격 종합."""
     record("report/section-specs", "stock_detail: 한 줄 진단")
 
-    # 펀더멘털
+    # 펀더멘털 — KR 은 네이버 실시간 PER 우선
     fin = load_financials(ticker, market)
     per_label = "PER 정보 없음"
-    if market == "KR" and fin:
-        shares = _extract_shares_outstanding(fin.get("bs", pd.DataFrame()))
-        m = compute_fundamental_metrics(
-            fin.get("bs", pd.DataFrame()),
-            fin.get("is", pd.DataFrame()),
-            current_price=current_price,
-            shares_outstanding=shares,
-        )
-        if m["per"] is not None:
-            per_label = f"PER {m['per']:.1f}"
-        elif m["roe"] is not None:
-            per_label = f"ROE {m['roe']:.1f}%"
+    if market == "KR":
+        from src.utils import naver_finance as nf
+
+        snap = nf.get_snapshot(ticker) or {}
+        if snap.get("per") is not None:
+            per_label = f"PER {snap['per']:.1f}"
+        elif fin:
+            shares = _extract_shares_outstanding(fin.get("bs", pd.DataFrame()))
+            m = compute_fundamental_metrics(
+                fin.get("bs", pd.DataFrame()),
+                fin.get("is", pd.DataFrame()),
+                current_price=current_price,
+                shares_outstanding=shares,
+            )
+            if m["per"] is not None:
+                per_label = f"PER {m['per']:.1f}"
+            elif m["roe"] is not None:
+                per_label = f"ROE {m['roe']:.1f}%"
 
     # 공시 이상
     disc = load_disclosures(ticker, market)
@@ -445,6 +544,53 @@ def _account_amount(df: pd.DataFrame, name: str) -> Optional[float]:
         return float(raw)
     except Exception:
         return None
+
+
+def _period_labels(df: pd.DataFrame) -> list[str]:
+    """3개년 기간 라벨 추출 (전전기 → 전기 → 당기 순)."""
+    try:
+        if df is None or df.empty:
+            return []
+        row = df.iloc[0]
+        labels = []
+        for col in ("bfefrmtrm_nm", "frmtrm_nm", "thstrm_nm"):
+            val = str(row.get(col, "")).strip()
+            labels.append(val if val and val not in {"nan", "None"} else "")
+        # 라벨이 비어있으면 연도(dt)로 대체 시도
+        if not all(labels):
+            dts = []
+            for col in ("bfefrmtrm_dt", "frmtrm_dt", "thstrm_dt"):
+                d = str(row.get(col, ""))
+                dts.append(d[:4] if len(d) >= 4 else "")
+            if all(dts):
+                return dts
+        return labels if all(labels) else []
+    except Exception:
+        return []
+
+
+def _account_series_3y(df: pd.DataFrame, name: str) -> list[Optional[float]]:
+    """account_nm 매칭 → [전전기, 전기, 당기] 금액 리스트."""
+    try:
+        if df is None or df.empty or "account_nm" not in df.columns:
+            return []
+        rows = df[df["account_nm"].astype(str).str.contains(name, na=False)]
+        if rows.empty:
+            return []
+        row = rows.iloc[0]
+        out = []
+        for col in ("bfefrmtrm_amount", "frmtrm_amount", "thstrm_amount"):
+            raw = str(row.get(col, "")).replace(",", "")
+            if not raw or raw in {"nan", "None", "-"}:
+                out.append(None)
+            else:
+                try:
+                    out.append(float(raw))
+                except ValueError:
+                    out.append(None)
+        return out
+    except Exception:
+        return []
 
 
 def _extract_shares_outstanding(bs_df: pd.DataFrame) -> Optional[float]:
