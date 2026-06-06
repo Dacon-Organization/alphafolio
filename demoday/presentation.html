@@ -1,0 +1,262 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>AlphaFolio — PLAF Demo Day</title>
+<style>
+  :root{
+    --bg:#0E1117; --surface:#161B22; --surface2:#0D1117; --border:#283039;
+    --text:#E6EDF3; --text2:#9DA7B3; --text3:#6E7681;
+    --up:#F85149; --down:#58A6FF; --accent:#58A6FF; --accent2:#D2A8FF; --green:#3FB950; --warn:#D29922;
+  }
+  *{margin:0;padding:0;box-sizing:border-box;}
+  body{font-family:'Pretendard','Apple SD Gothic Neo',system-ui,sans-serif;background:#05070b;color:var(--text);}
+  /* 한 슬라이드 = 16:9 */
+  .slide{position:relative;width:1280px;height:720px;margin:24px auto;background:var(--bg);
+    border:1px solid var(--border);border-radius:16px;overflow:hidden;
+    padding:64px 72px;display:flex;flex-direction:column;}
+  .slide::after{content:attr(data-no);position:absolute;right:28px;bottom:20px;
+    color:var(--text3);font-size:13px;}
+  .tag{display:inline-block;color:var(--accent);font-size:15px;font-weight:700;
+    letter-spacing:0.08em;text-transform:uppercase;margin-bottom:14px;}
+  h1{font-size:40px;line-height:1.2;color:#fff;letter-spacing:-0.02em;margin-bottom:14px;}
+  h2{font-size:30px;color:#fff;margin-bottom:18px;letter-spacing:-0.01em;}
+  p{font-size:19px;color:var(--text2);line-height:1.65;}
+  .big{font-size:23px;color:var(--text);line-height:1.6;}
+  .accent{color:var(--accent);} .accent2{color:var(--accent2);}
+  .up{color:var(--up);} .green{color:var(--green);}
+  .center{align-items:center;justify-content:center;text-align:center;}
+  .grid2{display:grid;grid-template-columns:1fr 1fr;gap:22px;margin-top:8px;}
+  .grid3{display:grid;grid-template-columns:repeat(3,1fr);gap:18px;margin-top:8px;}
+  .grid4{display:grid;grid-template-columns:repeat(4,1fr);gap:16px;margin-top:8px;}
+  .card{background:var(--surface);border:1px solid var(--border);border-radius:14px;padding:22px;}
+  .card h3{font-size:20px;color:#fff;margin-bottom:8px;display:flex;align-items:center;gap:8px;}
+  .card p{font-size:16px;}
+  .stat{background:var(--surface);border:1px solid var(--border);border-radius:14px;padding:22px;text-align:center;}
+  .stat .v{font-size:38px;font-weight:800;color:#fff;line-height:1;}
+  .stat .v.a{color:var(--accent);} .stat .v.g{color:var(--green);} .stat .v.u{color:var(--up);}
+  .stat .l{font-size:14px;color:var(--text2);margin-top:8px;}
+  ul{margin:6px 0 0 4px;list-style:none;}
+  li{font-size:19px;color:var(--text2);margin-bottom:12px;padding-left:30px;position:relative;line-height:1.5;}
+  li::before{content:'▸';position:absolute;left:0;color:var(--accent);font-weight:800;}
+  li b{color:var(--text);}
+  .pill{display:inline-block;background:rgba(88,166,255,0.12);border:1px solid rgba(88,166,255,0.3);
+    color:#9ecbff;border-radius:999px;padding:6px 16px;font-size:15px;margin:4px 6px 4px 0;}
+  .flow{display:flex;align-items:center;gap:0;margin-top:24px;flex-wrap:wrap;}
+  .flow .s{flex:1;min-width:0;background:var(--surface);border:1px solid var(--border);
+    border-radius:12px;padding:16px 10px;text-align:center;}
+  .flow .s .i{font-size:26px;} .flow .s .t{font-size:15px;font-weight:700;color:#fff;margin-top:6px;}
+  .flow .a{color:var(--accent);font-size:22px;padding:0 8px;}
+  .hero-bg{background:radial-gradient(1200px 500px at 20% 0%,#1d3a66 0%,transparent 55%),var(--bg);}
+  .logo{font-size:64px;font-weight:800;letter-spacing:-0.03em;color:#fff;}
+  .logo span{color:var(--accent);}
+  .quote{font-size:26px;color:var(--text);line-height:1.5;border-left:4px solid var(--accent);padding-left:20px;}
+  .foot{position:absolute;left:72px;bottom:20px;color:var(--text3);font-size:13px;}
+  table{width:100%;border-collapse:collapse;font-size:17px;margin-top:6px;}
+  th,td{padding:11px 14px;border-bottom:1px solid var(--border);text-align:left;}
+  th{color:var(--text2);} td b{color:#fff;}
+  .bar{height:10px;border-radius:5px;background:#222b36;overflow:hidden;margin-top:6px;}
+  .bar>span{display:block;height:100%;background:linear-gradient(90deg,#58a6ff,#3fb950);}
+  @media print{
+    @page{size:1280px 720px;margin:0;}
+    body{background:#fff;}
+    .slide{margin:0;border:none;border-radius:0;page-break-after:always;width:1280px;height:720px;}
+  }
+</style>
+</head>
+<body>
+
+<!-- 1. 타이틀 -->
+<section class="slide hero-bg center" data-no="01">
+  <div class="logo">Alpha<span>Folio</span></div>
+  <p class="big" style="margin-top:18px;">투자 데이터를 올리면, AI가 분석하고 대시보드를 자동으로 만든다</p>
+  <div style="margin-top:26px;">
+    <span class="pill">Skills.md 기반 자동 분석</span>
+    <span class="pill">시간축 + 스냅샷</span>
+    <span class="pill">키 없이 즉시 데모</span>
+  </div>
+  <p style="margin-top:34px;font-size:16px;color:var(--text3);">PLAF Demo Day · 투자 데이터 시각화 대시보드</p>
+</section>
+
+<!-- 2. 문제 -->
+<section class="slide" data-no="02">
+  <span class="tag">Problem</span>
+  <h1>개인 투자자는 아직도 엑셀과 싸운다</h1>
+  <div class="grid3" style="margin-top:18px;">
+    <div class="card"><h3>📉 흩어진 데이터</h3><p>증권사마다 다른 CSV 양식. 국내·해외·여러 계좌가 한눈에 안 모인다.</p></div>
+    <div class="card"><h3>🤷 "그래서 잘하고 있나?"</h3><p>수익률은 보이지만 <b>시장 대비</b> 잘했는지, 위험은 적절한지 모른다.</p></div>
+    <div class="card"><h3>🧠 사라지는 매매 근거</h3><p>왜 샀고 왜 팔았는지 기록이 없어 같은 실수를 반복한다.</p></div>
+  </div>
+  <p class="big" style="margin-top:30px;">증권사 앱은 <b>잔고</b>를 보여줄 뿐, <span class="accent">분석과 회고</span>를 주지 않는다.</p>
+</section>
+
+<!-- 3. 솔루션 -->
+<section class="slide" data-no="03">
+  <span class="tag">Solution</span>
+  <h1>파일 한 장 → 5초 만에 분석 대시보드</h1>
+  <p class="big">CSV·엑셀을 올리거나 직접 입력하면, AlphaFolio가 자동으로
+    <span class="accent">수익률·리스크·시장 대비 성과·배당·매매 패턴</span>을 시각화합니다.</p>
+  <div class="grid3" style="margin-top:26px;">
+    <div class="card"><h3>🧩 선언적</h3><p>분석 로직을 코드가 아닌 <b>Skills.md 문서</b>에 정의 — 바이브코딩.</p></div>
+    <div class="card"><h3>⏱️ 시간축</h3><p>스냅샷을 넘어 <b>자산곡선·벤치마크·실현손익</b>까지.</p></div>
+    <div class="card"><h3>📔 회고</h3><p>증권사에 없는 <b>매매일지</b>로 나만의 패턴 발견.</p></div>
+  </div>
+</section>
+
+<!-- 4. 데모(핵심 화면) -->
+<section class="slide" data-no="04">
+  <span class="tag">Live Demo</span>
+  <h1>한 번의 클릭 — "🎬 데모 풀 시나리오"</h1>
+  <p>보유 + 6개월 시계열 + 배당 + 매매일지가 한 번에 적재되어 모든 시간축 분석이 켜집니다.</p>
+  <div class="grid4" style="margin-top:24px;">
+    <div class="stat"><div class="v a">+21.1%</div><div class="l">기간 총수익률</div></div>
+    <div class="stat"><div class="v">1.98</div><div class="l">샤프 지수 (우수)</div></div>
+    <div class="stat"><div class="v u">−6.3%</div><div class="l">최대 낙폭 (MDD)</div></div>
+    <div class="stat"><div class="v g">+1.9p</div><div class="l">코스피 대비 초과</div></div>
+  </div>
+  <div class="grid2" style="margin-top:22px;">
+    <div class="card"><h3>📈 성과분석</h3><p>자산곡선+낙폭, 벤치마크 대비(시작=100), 롤링 변동성·샤프, 배당·인컴.</p></div>
+    <div class="card"><h3>📔 거래 성과</h3><p>FIFO 실현손익 · <b>승률 74%</b> · 손익비 2.34 · 평균보유 58일.</p></div>
+  </div>
+</section>
+
+<!-- 5. 차별점1 Skills -->
+<section class="slide" data-no="05">
+  <span class="tag">Why Different · 01</span>
+  <h1>분석 규칙을 <span class="accent2">문서</span>가 정의한다</h1>
+  <p class="big">25개+ Skills.md가 "무엇을 어떻게 계산할지" 선언 → 코드는 실행만.
+    문서를 바꾸면 <b>채권·코인 등 다른 자산군</b>으로 확장됩니다.</p>
+  <div class="grid2" style="margin-top:24px;">
+    <div class="card"><h3>🔧 @uses_skill 자동 계측</h3><p>함수에 데코레이터만 달면 런타임에 어떤 Skill이
+      쓰였는지 사이드바·리포트에 자동 집계 — "문서 기반 생성"을 눈으로 증명.</p></div>
+    <div class="card"><h3>🗂️ 5개 도메인</h3>
+      <p><span class="pill">parsing 5</span><span class="pill">analysis 11</span>
+         <span class="pill">viz 3</span><span class="pill">insight 4</span><span class="pill">report 4</span></p></div>
+  </div>
+</section>
+
+<!-- 6. 차별점2 시간축 -->
+<section class="slide" data-no="06">
+  <span class="tag">Why Different · 02</span>
+  <h1>증권사 앱엔 없는 <span class="accent">시간축 분석</span></h1>
+  <div class="grid2" style="margin-top:10px;">
+    <div>
+      <ul>
+        <li><b>자산곡선 + 낙폭</b> — 자산이 어떻게 변했고 최악의 구간은 언제였나</li>
+        <li><b>벤치마크 대비</b> — 코스피·S&P 500과 같은 출발선에서 비교</li>
+        <li><b>FIFO 실현손익</b> — 실제 사고판 결과의 승률·손익비</li>
+        <li><b>종목 상관 히트맵</b> — 평균 상관 0.01, 분산이 잘 됐는지</li>
+      </ul>
+    </div>
+    <div class="card">
+      <h3>📊 포트폴리오 vs 시장</h3>
+      <p style="margin-bottom:6px;">포트폴리오 <b class="green">121.1</b></p><div class="bar"><span style="width:100%"></span></div>
+      <p style="margin:12px 0 6px;">코스피 <b>119.2</b></p><div class="bar"><span style="width:91%"></span></div>
+      <p style="margin:12px 0 6px;">S&P 500 <b>119.8</b></p><div class="bar"><span style="width:94%"></span></div>
+      <p style="margin-top:14px;font-size:15px;">시작=100 정규화 · 6개월 · 시장 대비 초과 성과</p>
+    </div>
+  </div>
+</section>
+
+<!-- 7. 차별점3 매매일지 -->
+<section class="slide" data-no="07">
+  <span class="tag">Why Different · 03</span>
+  <h1>"왜 샀는가"를 기록하는 <span class="accent2">매매일지</span></h1>
+  <p class="big">매수·매도마다 <b>근거·심리·메모</b>를 남기고, 근거별·감정별 수익률 패턴을 분석합니다.</p>
+  <div class="grid3" style="margin-top:24px;">
+    <div class="card"><h3>🧠 감정 추적</h3><p>"FOMO로 산 종목"과 "분석 후 산 종목"의 수익률 차이를 직접 확인.</p></div>
+    <div class="card"><h3>🔁 패턴 발견</h3><p>어떤 심리 상태에서 매매했을 때 결과가 좋았는지 자동 요약.</p></div>
+    <div class="card"><h3>📈 거래 성과</h3><p>실현손익 타임라인·승/패 도넛·보유기간 분포로 매매 습관 진단.</p></div>
+  </div>
+</section>
+
+<!-- 8. 완성도 숫자 -->
+<section class="slide" data-no="08">
+  <span class="tag">Completeness</span>
+  <h1>데모가 아니라 <span class="green">완성된 제품</span></h1>
+  <div class="grid4" style="margin-top:18px;">
+    <div class="stat"><div class="v">8</div><div class="l">분석 페이지</div></div>
+    <div class="stat"><div class="v a">25+</div><div class="l">분석 Skill</div></div>
+    <div class="stat"><div class="v g">152</div><div class="l">통과 테스트</div></div>
+    <div class="stat"><div class="v">18종</div><div class="l">차트 유형</div></div>
+  </div>
+  <div class="grid2" style="margin-top:24px;">
+    <div class="card"><h3>✅ 견고함</h3><p>pytest 152 + E2E 스모크 + Playwright 실브라우저 QA.
+      결측·이상치·다국가·다통화 graceful 처리.</p></div>
+    <div class="card"><h3>🛠️ 관리자 모드</h3><p>세션 데이터 직접 편집·무결성 점검·JSON 백업까지 —
+      운영 가능한 수준의 콘솔.</p></div>
+  </div>
+</section>
+
+<!-- 9. 아키텍처 -->
+<section class="slide" data-no="09">
+  <span class="tag">Architecture</span>
+  <h1>업로드에서 리포트까지, 6단계 파이프라인</h1>
+  <div class="flow">
+    <div class="s"><div class="i">📥</div><div class="t">입력</div></div><div class="a">→</div>
+    <div class="s"><div class="i">🧹</div><div class="t">파싱</div></div><div class="a">→</div>
+    <div class="s"><div class="i">🧮</div><div class="t">분석</div></div><div class="a">→</div>
+    <div class="s"><div class="i">📊</div><div class="t">시각화</div></div><div class="a">→</div>
+    <div class="s"><div class="i">💡</div><div class="t">인사이트</div></div><div class="a">→</div>
+    <div class="s"><div class="i">📄</div><div class="t">리포트</div></div>
+  </div>
+  <div class="grid2" style="margin-top:28px;">
+    <div class="card"><h3>🐍 단일 스택</h3><p>Streamlit + pandas + Plotly. 데이터 깊이에 따라
+      minimal → standard → full 모드 자동 전환.</p></div>
+    <div class="card"><h3>🔒 안전한 데모</h3><p>데모 데이터는 오프라인 내장(결정론 생성) —
+      API 키 없이 Streamlit Cloud에서 즉시 동작.</p></div>
+  </div>
+</section>
+
+<!-- 10. 디자인 -->
+<section class="slide" data-no="10">
+  <span class="tag">Design</span>
+  <h1>한국 투자자에게 <span class="accent">익숙한</span> 화면</h1>
+  <div class="grid2" style="margin-top:10px;">
+    <div>
+      <ul>
+        <li><b>한국 관습 색상</b> — 상승 <span class="up">빨강</span> / 하락 <span class="down">파랑</span></li>
+        <li><b>다크 테마</b> — 장시간 분석에도 눈이 편한 대비</li>
+        <li><b>조건 기반 차트 선택</b> — 데이터에 맞는 차트를 자동 결정</li>
+        <li><b>모바일 대응</b> — 반응형 레이아웃</li>
+      </ul>
+    </div>
+    <div class="grid2" style="grid-template-columns:1fr 1fr;">
+      <div class="stat"><div class="v u">▲ 빨강</div><div class="l">수익 · 상승</div></div>
+      <div class="stat"><div class="v" style="color:var(--down)">▼ 파랑</div><div class="l">손실 · 하락</div></div>
+      <div class="stat" style="grid-column:span 2;"><div class="v">📄 → 📊</div>
+        <div class="l">리포트에 인터랙티브 차트 그대로 포함 (HTML/PDF)</div></div>
+    </div>
+  </div>
+</section>
+
+<!-- 11. 확장성 -->
+<section class="slide" data-no="11">
+  <span class="tag">Vision</span>
+  <h1>문서만 바꾸면 <span class="accent2">어떤 자산군</span>도</h1>
+  <p class="big">Skills.md의 선언적 구조 덕분에 분석 엔진을 다시 짜지 않아도 됩니다.</p>
+  <div class="grid4" style="margin-top:26px;">
+    <div class="card center"><h3>🪙</h3><p>암호화폐</p></div>
+    <div class="card center"><h3>🏦</h3><p>채권·예금</p></div>
+    <div class="card center"><h3>🏠</h3><p>부동산·대체투자</p></div>
+    <div class="card center"><h3>🌍</h3><p>글로벌 멀티자산</p></div>
+  </div>
+  <p style="margin-top:26px;font-size:18px;">→ 같은 대시보드, 다른 규칙 세트. <span class="accent">확장 = 문서 교체</span>.</p>
+</section>
+
+<!-- 12. 마무리 -->
+<section class="slide hero-bg center" data-no="12">
+  <div class="logo">Alpha<span>Folio</span></div>
+  <p class="quote" style="margin-top:24px;max-width:820px;text-align:left;">
+    "잔고를 넘어 <span class="accent">분석과 회고</span>까지 —<br>개인 투자자를 위한 가장 친절한 데이터 파트너."</p>
+  <div style="margin-top:30px;">
+    <span class="pill">+21.1% 수익 · 샤프 1.98</span>
+    <span class="pill">승률 74% · 손익비 2.34</span>
+    <span class="pill">152 tests passed</span>
+  </div>
+  <p style="margin-top:30px;font-size:17px;color:var(--text2);">감사합니다 · Q&amp;A</p>
+</section>
+
+</body>
+</html>

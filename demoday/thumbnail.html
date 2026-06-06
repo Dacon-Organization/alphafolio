@@ -1,0 +1,105 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<style>
+  *{margin:0;padding:0;box-sizing:border-box;}
+  body{font-family:'Pretendard','Apple SD Gothic Neo',system-ui,sans-serif;}
+  .card{
+    width:1200px;height:750px;position:relative;overflow:hidden;
+    background:
+      radial-gradient(900px 500px at 78% -8%, #2a4c8a 0%, transparent 55%),
+      radial-gradient(700px 600px at 0% 110%, #1a2e5c 0%, transparent 50%),
+      linear-gradient(135deg, #0c1a3a 0%, #0a1428 60%, #0E1117 100%);
+    color:#E6EDF3;display:flex;flex-direction:column;justify-content:space-between;
+    padding:64px 68px;
+  }
+  .top{display:flex;justify-content:space-between;align-items:flex-start;}
+  .team{font-size:18px;color:#9ecbff;letter-spacing:0.12em;font-weight:700;text-transform:uppercase;}
+  .badge{font-size:15px;color:#cfe3ff;background:rgba(88,166,255,0.14);
+    border:1px solid rgba(88,166,255,0.35);border-radius:999px;padding:8px 18px;}
+  .mid{display:flex;align-items:center;gap:48px;}
+  .left{flex:1;}
+  .logo{font-size:104px;font-weight:800;letter-spacing:-0.04em;color:#fff;line-height:1;}
+  .logo span{background:linear-gradient(90deg,#58a6ff,#7ee0c0);-webkit-background-clip:text;background-clip:text;color:transparent;}
+  .tagline{font-size:30px;color:#c9d6e5;margin-top:22px;line-height:1.45;font-weight:500;}
+  .tagline b{color:#fff;}
+  .pills{margin-top:28px;display:flex;gap:10px;flex-wrap:wrap;}
+  .pill{font-size:17px;color:#bcd6f5;background:rgba(255,255,255,0.06);
+    border:1px solid rgba(255,255,255,0.14);border-radius:999px;padding:8px 18px;}
+  /* 미니 대시보드 목업 */
+  .mock{width:420px;height:360px;background:rgba(13,17,23,0.72);
+    border:1px solid rgba(120,150,200,0.28);border-radius:22px;padding:22px;
+    box-shadow:0 30px 70px rgba(0,0,0,0.5);backdrop-filter:blur(4px);}
+  .mock .hd{display:flex;justify-content:space-between;align-items:center;margin-bottom:14px;}
+  .mock .hd .t{font-size:16px;color:#fff;font-weight:700;}
+  .mock .hd .up{font-size:18px;color:#3FB950;font-weight:800;}
+  .kpis{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-bottom:16px;}
+  .kpi{background:rgba(255,255,255,0.05);border:1px solid rgba(255,255,255,0.1);
+    border-radius:12px;padding:10px;text-align:center;}
+  .kpi .v{font-size:22px;font-weight:800;color:#fff;}
+  .kpi .v.a{color:#58a6ff;} .kpi .v.g{color:#3FB950;}
+  .kpi .l{font-size:11px;color:#8B949E;margin-top:2px;}
+  .foot{font-size:14px;color:#7c8aa0;}
+  .glow{position:absolute;width:520px;height:520px;border-radius:50%;
+    background:radial-gradient(circle,#3b82f6 0%,transparent 70%);opacity:0.16;
+    top:-160px;right:-120px;filter:blur(20px);}
+</style>
+</head>
+<body>
+<div class="card">
+  <div class="glow"></div>
+  <div class="top">
+    <div class="team">PLAF Demo Day · Team AlphaFolio</div>
+    <div class="badge">투자 데이터 시각화 대시보드</div>
+  </div>
+
+  <div class="mid">
+    <div class="left">
+      <div class="logo">Alpha<span>Folio</span></div>
+      <div class="tagline">투자 데이터를 올리면,<br><b>AI가 분석하고 대시보드를 자동으로</b> 만든다</div>
+      <div class="pills">
+        <span class="pill">Skills.md 기반 자동 분석</span>
+        <span class="pill">시간축 · 벤치마크</span>
+        <span class="pill">매매일지 회고</span>
+      </div>
+    </div>
+
+    <div class="mock">
+      <div class="hd"><span class="t">📈 포트폴리오 성과</span><span class="up">+21.1%</span></div>
+      <div class="kpis">
+        <div class="kpi"><div class="v">1.98</div><div class="l">샤프</div></div>
+        <div class="kpi"><div class="v g">74%</div><div class="l">승률</div></div>
+        <div class="kpi"><div class="v a">+1.9p</div><div class="l">vs 코스피</div></div>
+      </div>
+      <svg width="376" height="170" viewBox="0 0 376 170">
+        <defs>
+          <linearGradient id="fill" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%" stop-color="#58a6ff" stop-opacity="0.45"/>
+            <stop offset="100%" stop-color="#58a6ff" stop-opacity="0"/>
+          </linearGradient>
+        </defs>
+        <!-- grid -->
+        <g stroke="#2a3340" stroke-width="1">
+          <line x1="0" y1="42" x2="376" y2="42"/><line x1="0" y1="84" x2="376" y2="84"/>
+          <line x1="0" y1="126" x2="376" y2="126"/>
+        </g>
+        <!-- 벤치마크(점선) -->
+        <polyline fill="none" stroke="#8B949E" stroke-width="2" stroke-dasharray="5 5"
+          points="0,140 60,134 120,128 180,120 240,112 300,102 376,92"/>
+        <!-- 포트폴리오 area + line -->
+        <path d="M0,148 L60,138 L120,122 L180,128 L240,96 L300,78 L376,46 L376,170 L0,170 Z" fill="url(#fill)"/>
+        <polyline fill="none" stroke="#3FB950" stroke-width="3.5" stroke-linejoin="round"
+          points="0,148 60,138 120,122 180,128 240,96 300,78 376,46"/>
+        <circle cx="376" cy="46" r="5" fill="#3FB950"/>
+      </svg>
+      <div class="foot" style="margin-top:6px;display:flex;justify-content:space-between;">
+        <span style="color:#3FB950;">— 포트폴리오</span><span style="color:#8B949E;">--- 코스피</span>
+      </div>
+    </div>
+  </div>
+
+  <div class="foot">AlphaFolio · 개인 투자자를 위한 분석 &amp; 회고 대시보드 · alphafolio.streamlit.app</div>
+</div>
+</body>
+</html>

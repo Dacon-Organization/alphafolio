@@ -1,0 +1,270 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>AlphaFolio — 심사위원 예상 Q&A</title>
+<style>
+  :root{
+    --bg:#0E1117; --surface:#161B22; --surface2:#0D1117; --border:#21262D;
+    --text:#E6EDF3; --text2:#9DA7B3; --text3:#6E7681;
+    --accent:#58A6FF; --accent2:#D2A8FF; --green:#3FB950; --warn:#D29922; --up:#F85149;
+  }
+  *{margin:0;padding:0;box-sizing:border-box;}
+  html{scroll-behavior:smooth;}
+  body{font-family:'Pretendard','Apple SD Gothic Neo',system-ui,sans-serif;
+    background:var(--bg);color:var(--text);line-height:1.7;font-size:15px;}
+  .layout{display:grid;grid-template-columns:230px 1fr;max-width:1180px;margin:0 auto;}
+  nav{position:sticky;top:0;height:100vh;overflow-y:auto;padding:24px 16px;
+    border-right:1px solid var(--border);background:var(--surface2);}
+  nav .brand{font-size:1.1rem;font-weight:800;color:#fff;}
+  nav .brand span{color:var(--accent);}
+  nav .tag{font-size:0.72rem;color:var(--text3);margin-bottom:18px;}
+  nav a{display:block;color:var(--text2);font-size:0.85rem;padding:7px 10px;border-radius:6px;}
+  nav a:hover{background:var(--surface);color:var(--text);}
+  nav a .em{margin-right:6px;}
+  main{padding:40px 48px 96px;min-width:0;}
+  .hero{background:linear-gradient(135deg,#241c41 0%,#0E1117 60%);
+    border:1px solid var(--border);border-radius:18px;padding:36px 40px;margin-bottom:36px;}
+  .hero h1{font-size:2rem;color:#fff;}
+  .hero p{color:var(--text2);margin-top:8px;max-width:680px;}
+  .hero .meta{margin-top:14px;font-size:0.85rem;color:var(--text3);}
+  section{margin-bottom:40px;scroll-margin-top:20px;}
+  h2{font-size:1.35rem;color:#fff;margin-bottom:4px;display:flex;align-items:center;gap:10px;}
+  h2 .em{font-size:1.4rem;}
+  h2+.sub{color:var(--text2);margin-bottom:18px;font-size:0.92rem;}
+  .qa{background:var(--surface);border:1px solid var(--border);border-radius:12px;
+    padding:18px 20px;margin-bottom:14px;}
+  .qa .q{font-size:1.05rem;font-weight:700;color:#fff;display:flex;gap:10px;align-items:flex-start;}
+  .qa .q .mark{color:var(--accent);font-weight:800;flex-shrink:0;}
+  .qa .a{margin-top:10px;padding-left:28px;color:var(--text2);}
+  .qa .a .mark{color:var(--green);font-weight:800;margin-left:-28px;margin-right:10px;}
+  .qa .a b{color:var(--text);}
+  .qa .pt{margin-top:10px;margin-left:28px;font-size:0.85rem;color:var(--warn);
+    background:rgba(210,153,34,0.08);border:1px solid rgba(210,153,34,0.22);
+    border-radius:8px;padding:7px 12px;}
+  .qa .pt b{color:#e3c178;}
+  code{background:var(--surface2);border:1px solid var(--border);border-radius:5px;
+    padding:1px 6px;font-family:'Cascadia Code','Consolas',monospace;font-size:0.82rem;color:#9ecbff;}
+  .accent{color:var(--accent);} .green{color:var(--green);}
+  ul{margin:8px 0 0 22px;} li{margin-bottom:4px;color:var(--text2);}
+  footer{border-top:1px solid var(--border);padding-top:18px;color:var(--text3);font-size:0.8rem;}
+  @media(max-width:880px){.layout{grid-template-columns:1fr;}nav{display:none;}}
+</style>
+</head>
+<body>
+<div class="layout">
+<nav>
+  <div class="brand">Alpha<span>Folio</span></div>
+  <div class="tag">심사위원 예상 Q&amp;A</div>
+  <a href="#idea"><span class="em">💡</span>아이디어·상품성</a>
+  <a href="#tech"><span class="em">⚙️</span>기술·완성도</a>
+  <a href="#design"><span class="em">🎨</span>디자인·UX</a>
+  <a href="#data"><span class="em">📊</span>데이터·정확성</a>
+  <a href="#biz"><span class="em">🚀</span>확장성·비즈니스</a>
+  <a href="#limit"><span class="em">⚠️</span>한계·리스크</a>
+  <a href="#one"><span class="em">⏱️</span>30초 요약</a>
+</nav>
+
+<main>
+  <div class="hero">
+    <h1>심사위원 예상 Q&amp;A</h1>
+    <p>Demo Day에서 받을 법한 질문과, 자신 있게 답할 수 있는 핵심 답변을 정리했습니다.
+       평가축(아이디어·완성도·디자인)별로 구성했습니다.</p>
+    <div class="meta">답변 원칙: ① 결론 먼저 ② 근거(숫자·구조) ③ 한 줄 마무리</div>
+  </div>
+
+  <!-- 아이디어 -->
+  <section id="idea">
+    <h2><span class="em">💡</span> 아이디어 · 상품성</h2>
+    <p class="sub">"왜 이게 필요한가, 기존과 무엇이 다른가"</p>
+
+    <div class="qa">
+      <div class="q"><span class="mark">Q.</span> 이미 토스·증권사 앱이 수익률을 보여주는데, 차별점이 뭔가요?</div>
+      <div class="a"><span class="mark">A.</span>증권사 앱은 <b>"지금 잔고가 얼마"</b>까지입니다. AlphaFolio는 그 너머
+        <b>① 시장 대비 성과</b>(벤치마크), <b>② 위험 대비 효율</b>(샤프·MDD),
+        <b>③ 매매 회고</b>(왜 샀는지 일지)를 줍니다. 즉 "보여주기"가 아니라 <b>"분석과 회고"</b>가 핵심입니다.</div>
+      <div class="pt">💬 한 줄: "잔고를 넘어, 잘하고 있는지 알려주는 도구입니다."</div>
+    </div>
+
+    <div class="qa">
+      <div class="q"><span class="mark">Q.</span> 핵심 타깃 사용자는 누구인가요?</div>
+      <div class="a"><span class="mark">A.</span>엑셀로 수익률을 직접 계산하거나, 여러 증권사·국내외 계좌를 쓰는
+        <b>적극적인 개인 투자자</b>입니다. 이들은 "시장보다 잘했나?", "내 매매 습관이 뭐가 문제지?"를
+        궁금해하지만 기존 앱은 답을 주지 않습니다.</div>
+    </div>
+
+    <div class="qa">
+      <div class="q"><span class="mark">Q.</span> 가장 자신 있는 단 하나의 기능은?</div>
+      <div class="a"><span class="mark">A.</span><b>매매일지 + FIFO 실현손익</b>입니다. "왜 샀는지"를 근거·심리와 함께 기록하고,
+        실제 사고판 결과를 승률·손익비로 환산해 <b>나만의 매매 패턴</b>을 드러냅니다.
+        이건 어떤 증권사 앱에도 없습니다.</div>
+    </div>
+  </section>
+
+  <!-- 기술 -->
+  <section id="tech">
+    <h2><span class="em">⚙️</span> 기술 · 완성도</h2>
+    <p class="sub">"제대로 동작하나, 얼마나 견고한가"</p>
+
+    <div class="qa">
+      <div class="q"><span class="mark">Q.</span> "Skills.md 기반"이라는 게 정확히 무슨 의미인가요?</div>
+      <div class="a"><span class="mark">A.</span>분석·시각화·인사이트 규칙을 코드에 묻지 않고 <b>25개+ 마크다운 문서</b>에
+        선언해 둡니다. 코드는 그 규칙을 실행만 하죠. 함수에 <code>@uses_skill</code> 데코레이터를 달면
+        런타임에 어떤 Skill이 쓰였는지 <b>사이드바·리포트에 자동 집계</b>됩니다 — 문서 기반 생성을 눈으로 증명합니다.</div>
+      <div class="pt">💬 시연 팁: 사이드바의 "사용된 Skills N/25" 카운트를 직접 보여주세요.</div>
+    </div>
+
+    <div class="qa">
+      <div class="q"><span class="mark">Q.</span> 외부 API 키 없이 어떻게 데모가 되나요? 데이터는 진짜인가요?</div>
+      <div class="a"><span class="mark">A.</span>데모 데이터는 <b>오프라인·결정론적으로 생성</b>해 내장했습니다(시세는
+        실제 가격대 기반 합성). 그래서 키 없이 Streamlit Cloud에서 즉시 동작합니다. 실제 사용 시엔
+        사용자가 올린 CSV를 그대로 분석하며, 종목 상세는 빌드타임에 수집한 <b>실제 재무·공시</b> 캐시를 씁니다.</div>
+    </div>
+
+    <div class="qa">
+      <div class="q"><span class="mark">Q.</span> 테스트나 품질 관리는 어떻게 했나요?</div>
+      <div class="a"><span class="mark">A.</span><b>pytest 152개 통과 + E2E 스모크 + Playwright 실브라우저 QA</b>를 거쳤습니다.
+        결측치·이상치·다국가(KR/US)·다통화(KRW/USD)를 graceful하게 처리하고, 데이터가 부족하면
+        분석 깊이를 자동으로 낮춥니다(<code>minimal → standard → full</code> 모드).</div>
+    </div>
+
+    <div class="qa">
+      <div class="q"><span class="mark">Q.</span> 왜 Streamlit인가요? 확장성에 한계는 없나요?</div>
+      <div class="a"><span class="mark">A.</span>해커톤 맥락에서 <b>Python 단일 스택으로 빠른 프로토타이핑</b>과 즉시 배포가
+        가능하기 때문입니다. 분석 로직(<code>src/pipeline</code>)은 UI와 분리돼 있어, 사용자가 늘면
+        FastAPI 백엔드 + React 프런트로 같은 엔진을 재사용해 이전할 수 있는 구조입니다.</div>
+    </div>
+  </section>
+
+  <!-- 디자인 -->
+  <section id="design">
+    <h2><span class="em">🎨</span> 디자인 · UX</h2>
+    <p class="sub">"쓰기 쉬운가, 보기 좋은가"</p>
+
+    <div class="qa">
+      <div class="q"><span class="mark">Q.</span> 색상이나 차트 선택에 특별한 기준이 있나요?</div>
+      <div class="a"><span class="mark">A.</span>네. <b>한국 투자자 관습</b>을 따라 상승은 <span class="up">빨강</span>,
+        하락은 <span class="accent">파랑</span>으로 통일했고, 다크 테마로 장시간 분석에도 눈이 편하게 했습니다.
+        차트는 데이터 조건에 맞춰 <b>자동 선택</b>됩니다(<code>viz/chart-selection</code> Skill).</div>
+    </div>
+
+    <div class="qa">
+      <div class="q"><span class="mark">Q.</span> 처음 쓰는 사람도 바로 이해할 수 있나요?</div>
+      <div class="a"><span class="mark">A.</span><b>🎬 데모 풀 시나리오</b> 한 번이면 전체 기능이 채워진 상태로 열립니다.
+        업로드 가이드·예시 컬럼·증권사 양식 자동 인식으로 진입 장벽을 낮췄고, 각 지표엔
+        쉬운 설명과 면책 고지를 붙였습니다. 별도 <b>기능·계산공식 가이드 문서</b>도 제공합니다.</div>
+    </div>
+
+    <div class="qa">
+      <div class="q"><span class="mark">Q.</span> 리포트를 내보내면 차트도 같이 나오나요?</div>
+      <div class="a"><span class="mark">A.</span>네. <b>HTML 리포트</b>는 인터랙티브 Plotly 차트를 그대로 임베드해
+        브라우저로 열거나 인쇄→PDF로 저장할 수 있습니다. CSV(데이터)·Markdown(텍스트)도 함께 제공합니다.</div>
+    </div>
+  </section>
+
+  <!-- 데이터 -->
+  <section id="data">
+    <h2><span class="em">📊</span> 데이터 · 정확성</h2>
+    <p class="sub">"숫자를 믿을 수 있나"</p>
+
+    <div class="qa">
+      <div class="q"><span class="mark">Q.</span> 샤프 지수·MDD 같은 지표는 어떻게 계산하나요?</div>
+      <div class="a"><span class="mark">A.</span>업계 표준 공식을 그대로 씁니다. 샤프 =
+        <code>(연수익−무위험수익)/연변동성</code>, 연변동성 = <code>일변동성×√252</code>,
+        MDD = <code>min((평가−누적최고)/누적최고)</code>. 무위험수익률은 3% 가정.
+        모든 공식은 <b>기능·계산공식 가이드</b>에 예시와 함께 공개돼 있습니다.</div>
+    </div>
+
+    <div class="qa">
+      <div class="q"><span class="mark">Q.</span> 해외 자산은 환율을 어떻게 반영하나요?</div>
+      <div class="a"><span class="mark">A.</span>다통화 포트폴리오를 합산할 때 USD 자산은 원화로 환산합니다.
+        데모에서는 결정론 보장을 위해 <b>고정 환율(1,350원/$)</b>을 쓰며, 환산 기준은 화면에 명시합니다.
+        실서비스에서는 실시간 환율로 대체 가능한 구조입니다.</div>
+    </div>
+
+    <div class="qa">
+      <div class="q"><span class="mark">Q.</span> 실현손익은 어떤 기준인가요? 평가손익과 다른가요?</div>
+      <div class="a"><span class="mark">A.</span>실현손익은 <b>FIFO(선입선출)</b>로 매수·매도를 짝지어 <b>실제 청산된</b>
+        로트만 계산합니다(아직 안 판 보유분 제외). 평가손익(보유 종목의 현재 손익)과 분리해
+        혼동을 막았습니다.</div>
+    </div>
+  </section>
+
+  <!-- 비즈니스 -->
+  <section id="biz">
+    <h2><span class="em">🚀</span> 확장성 · 비즈니스</h2>
+    <p class="sub">"이걸로 뭘 더 할 수 있나"</p>
+
+    <div class="qa">
+      <div class="q"><span class="mark">Q.</span> 주식 외 다른 자산군으로 확장할 수 있나요?</div>
+      <div class="a"><span class="mark">A.</span>네, 그게 Skills.md 구조의 핵심입니다. 분석 엔진을 다시 짜지 않고
+        <b>규칙 문서만 교체</b>하면 채권·암호화폐·부동산 등으로 확장됩니다. 각 Skill엔
+        <code>extension_points</code> 섹션이 있어 교체 지점이 명시돼 있습니다.</div>
+    </div>
+
+    <div class="qa">
+      <div class="q"><span class="mark">Q.</span> 수익 모델이나 다음 단계는?</div>
+      <div class="a"><span class="mark">A.</span>무료로 분석을 제공해 사용자를 모으고,
+        <b>① 증권사 API 자동 연동</b>(수동 업로드 제거), <b>② 프리미엄 인사이트·알림</b>,
+        <b>③ 매매일지 기반 코칭</b>으로 확장할 수 있습니다. 우선은 "가장 친절한 분석 도구"로
+        리텐션을 만드는 게 목표입니다.</div>
+    </div>
+
+    <div class="qa">
+      <div class="q"><span class="mark">Q.</span> 관리자 모드는 왜 만들었나요?</div>
+      <div class="a"><span class="mark">A.</span>운영·시연 편의를 위해서입니다. 세션 데이터를 표에서 직접
+        편집(CRUD)하고, 무결성을 점검하고, JSON으로 백업/복원할 수 있어 <b>데이터 관점에서도 제품처럼</b>
+        다룰 수 있음을 보여줍니다.</div>
+    </div>
+  </section>
+
+  <!-- 한계 -->
+  <section id="limit">
+    <h2><span class="em">⚠️</span> 한계 · 리스크 (솔직하게)</h2>
+    <p class="sub">날카로운 질문에 미리 대비</p>
+
+    <div class="qa">
+      <div class="q"><span class="mark">Q.</span> 데이터를 수동으로 올려야 하는 게 불편하지 않나요?</div>
+      <div class="a"><span class="mark">A.</span>맞습니다, 현재는 CSV 업로드/직접 입력 기반입니다. 다만 증권사 5사 양식을
+        <b>자동 인식</b>해 마찰을 줄였고, 다음 단계는 <b>오픈뱅킹·증권사 API 연동</b>으로 이 단계를 없애는 것입니다.
+        현재 구조는 그 전환을 염두에 두고 입력 계층을 분리해 두었습니다.</div>
+    </div>
+
+    <div class="qa">
+      <div class="q"><span class="mark">Q.</span> 투자 자문으로 오해될 소지는 없나요?</div>
+      <div class="a"><span class="mark">A.</span>모든 화면과 리포트에 <b>"통계 요약일 뿐 투자 자문이 아니다"</b>라는
+        면책을 명시합니다. 종목 추천이나 매수/매도 신호를 주지 않고, <b>사실 기반 분석</b>만 제공합니다
+        (<code>insight/safety-disclaimer</code> Skill).</div>
+    </div>
+
+    <div class="qa">
+      <div class="q"><span class="mark">Q.</span> 데모 수치가 실제가 아니라 합성이라면 신뢰할 수 있나요?</div>
+      <div class="a"><span class="mark">A.</span>데모용 시계열은 시연 재현성을 위한 합성이지만, <b>계산 로직 자체는 실데이터에
+        그대로 적용</b>됩니다. 종목 상세의 재무·공시는 실제 DART/yfinance 데이터이고, 사용자가 올린
+        데이터는 100% 실값으로 분석합니다.</div>
+    </div>
+  </section>
+
+  <!-- 30초 -->
+  <section id="one">
+    <h2><span class="em">⏱️</span> 30초 엘리베이터 피치</h2>
+    <div class="qa">
+      <div class="a" style="padding-left:0;">
+        <span class="mark" style="margin-left:0;">▶</span>
+        "AlphaFolio는 투자 데이터를 올리면 <b>AI가 분석해 대시보드를 자동으로</b> 만들어주는 서비스입니다.
+        증권사 앱이 멈추는 지점 — <b>시장 대비 성과, 위험 대비 효율, 그리고 왜 샀는지에 대한 회고</b>까지
+        한 곳에서 보여줍니다. 분석 규칙을 코드가 아닌 <b>문서(Skills.md)</b>에 선언해, 문서만 바꾸면
+        다른 자산군으로도 확장됩니다. 데모 기준 <span class="green">수익률 +21.1%, 샤프 1.98, 매매 승률 74%</span>를
+        시장 대비 초과 성과와 함께 한눈에 확인할 수 있습니다."
+      </div>
+    </div>
+  </section>
+
+  <footer>
+    AlphaFolio — 심사위원 예상 Q&amp;A · 답변은 핵심만, 숫자로 · 모든 분석은 투자 자문이 아닌 통계 요약입니다.
+  </footer>
+</main>
+</div>
+</body>
+</html>

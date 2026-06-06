@@ -1,0 +1,436 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>AlphaFolio — 기능 & 계산 공식 가이드</title>
+<style>
+  :root{
+    --bg:#0E1117; --surface:#161B22; --surface2:#0D1117; --border:#21262D;
+    --text:#E6EDF3; --text2:#8B949E; --text3:#6E7681;
+    --up:#F85149; --down:#58A6FF; --accent:#58A6FF; --accent2:#D2A8FF;
+    --green:#3FB950; --warn:#D29922;
+  }
+  *{margin:0;padding:0;box-sizing:border-box;}
+  html{scroll-behavior:smooth;}
+  body{font-family:'Pretendard','Apple SD Gothic Neo',system-ui,sans-serif;
+    background:var(--bg);color:var(--text);line-height:1.7;font-size:15px;}
+  a{color:var(--accent);text-decoration:none;}
+  .layout{display:grid;grid-template-columns:240px 1fr;max-width:1280px;margin:0 auto;}
+  /* 사이드 목차 */
+  nav{position:sticky;top:0;height:100vh;overflow-y:auto;padding:24px 16px;
+    border-right:1px solid var(--border);background:var(--surface2);}
+  nav .brand{font-size:1.15rem;font-weight:800;color:#fff;margin-bottom:4px;}
+  nav .brand span{color:var(--accent);}
+  nav .tag{font-size:0.72rem;color:var(--text3);margin-bottom:20px;}
+  nav a{display:block;color:var(--text2);font-size:0.85rem;padding:6px 10px;border-radius:6px;}
+  nav a:hover{background:var(--surface);color:var(--text);}
+  nav .grp{font-size:0.7rem;color:var(--text3);text-transform:uppercase;
+    letter-spacing:0.05em;margin:16px 0 4px 10px;}
+  main{padding:40px 48px 96px;min-width:0;}
+  /* hero */
+  .hero{background:linear-gradient(135deg,#1c2541 0%,#0E1117 60%);
+    border:1px solid var(--border);border-radius:18px;padding:40px;margin-bottom:40px;}
+  .hero h1{font-size:2.3rem;color:#fff;letter-spacing:-0.02em;}
+  .hero h1 span{color:var(--accent);}
+  .hero p{color:var(--text2);font-size:1.05rem;margin-top:10px;max-width:680px;}
+  .hero .pills{margin-top:20px;display:flex;gap:8px;flex-wrap:wrap;}
+  .pill{background:rgba(88,166,255,0.12);border:1px solid rgba(88,166,255,0.3);
+    color:#9ecbff;border-radius:999px;padding:5px 14px;font-size:0.8rem;}
+  section{margin-bottom:48px;scroll-margin-top:24px;}
+  h2{font-size:1.5rem;color:#fff;margin-bottom:6px;display:flex;align-items:center;gap:10px;}
+  h2 .no{font-size:0.95rem;color:var(--accent);background:rgba(88,166,255,0.12);
+    border-radius:8px;padding:2px 10px;}
+  h2+.sub{color:var(--text2);margin-bottom:20px;}
+  h3{font-size:1.12rem;color:#fff;margin:24px 0 10px;}
+  p{margin-bottom:10px;}
+  .card{background:var(--surface);border:1px solid var(--border);border-radius:12px;
+    padding:18px 20px;margin-bottom:14px;}
+  .grid2{display:grid;grid-template-columns:1fr 1fr;gap:14px;}
+  .grid3{display:grid;grid-template-columns:repeat(3,1fr);gap:14px;}
+  @media(max-width:900px){.grid2,.grid3{grid-template-columns:1fr;}
+    .layout{grid-template-columns:1fr;} nav{display:none;}}
+  .card h4{color:#fff;font-size:1rem;margin-bottom:6px;display:flex;align-items:center;gap:8px;}
+  .card .muted{color:var(--text2);font-size:0.9rem;}
+  .badge{display:inline-block;font-size:0.72rem;padding:2px 8px;border-radius:6px;
+    background:var(--surface2);border:1px solid var(--border);color:var(--text2);margin-left:6px;}
+  /* 데이터 흐름 */
+  .flow{display:flex;align-items:stretch;gap:0;flex-wrap:wrap;margin:8px 0;}
+  .flow .step{flex:1;min-width:120px;background:var(--surface);border:1px solid var(--border);
+    border-radius:12px;padding:14px;text-align:center;position:relative;}
+  .flow .step .ic{font-size:1.6rem;}
+  .flow .step .t{font-weight:700;color:#fff;margin-top:4px;font-size:0.95rem;}
+  .flow .step .d{font-size:0.75rem;color:var(--text2);margin-top:4px;}
+  .flow .arr{display:flex;align-items:center;color:var(--accent);font-size:1.4rem;padding:0 6px;}
+  @media(max-width:900px){.flow .arr{transform:rotate(90deg);width:100%;justify-content:center;}}
+  /* 공식 블록 */
+  .formula{background:var(--surface2);border:1px solid var(--border);border-left:3px solid var(--accent2);
+    border-radius:10px;padding:16px 18px;margin:12px 0;}
+  .formula .name{font-weight:700;color:#fff;font-size:1.02rem;}
+  .formula .eq{font-family:'Cascadia Code','Consolas',monospace;background:#000;
+    color:#9ecbff;padding:10px 14px;border-radius:8px;margin:10px 0;font-size:0.95rem;
+    overflow-x:auto;white-space:nowrap;}
+  .formula .desc{color:var(--text2);font-size:0.9rem;}
+  .formula .ex{background:rgba(63,185,80,0.08);border:1px solid rgba(63,185,80,0.25);
+    border-radius:8px;padding:8px 12px;margin-top:10px;font-size:0.85rem;color:#a6e0b3;}
+  .formula .ex b{color:var(--green);}
+  table{width:100%;border-collapse:collapse;font-size:0.88rem;margin:10px 0;}
+  th,td{padding:9px 12px;border-bottom:1px solid var(--border);text-align:left;vertical-align:top;}
+  th{color:var(--text2);font-weight:600;background:var(--surface2);}
+  td code,p code,li code{background:var(--surface2);border:1px solid var(--border);
+    border-radius:5px;padding:1px 6px;font-family:'Cascadia Code','Consolas',monospace;
+    font-size:0.83rem;color:#9ecbff;}
+  .tip{background:rgba(210,153,34,0.08);border:1px solid rgba(210,153,34,0.25);
+    border-radius:10px;padding:12px 16px;margin:12px 0;font-size:0.9rem;color:#e3c178;}
+  .ok{color:var(--green);} .up{color:var(--up);} .down{color:var(--down);}
+  ul,ol{margin:8px 0 12px 22px;} li{margin-bottom:4px;}
+  .kbd{background:var(--surface2);border:1px solid var(--border);border-bottom-width:2px;
+    border-radius:6px;padding:1px 8px;font-size:0.8rem;font-family:monospace;}
+  footer{border-top:1px solid var(--border);padding-top:20px;color:var(--text3);font-size:0.8rem;}
+  .legend{font-size:0.82rem;color:var(--text2);margin-top:6px;}
+  .legend b{color:var(--text);}
+</style>
+</head>
+<body>
+<div class="layout">
+
+<nav>
+  <div class="brand">Alpha<span>Folio</span></div>
+  <div class="tag">기능 & 계산 공식 가이드</div>
+  <div class="grp">시작</div>
+  <a href="#overview">1. 서비스 개요</a>
+  <a href="#flow">2. 데이터 흐름</a>
+  <a href="#demo">3. 3단계 데모</a>
+  <div class="grp">기능</div>
+  <a href="#pages">4. 페이지별 기능</a>
+  <a href="#skills">5. Skills.md 구조</a>
+  <div class="grp">계산 공식</div>
+  <a href="#f-basic">6. 기본 지표</a>
+  <a href="#f-risk">7. 리스크·고급 지표</a>
+  <a href="#f-time">8. 시간축 지표</a>
+  <a href="#f-trade">9. 거래·배당 지표</a>
+  <div class="grp">참고</div>
+  <a href="#glossary">10. 용어 사전</a>
+</nav>
+
+<main>
+  <div class="hero">
+    <h1>Alpha<span>Folio</span> 완전 해부</h1>
+    <p>투자 데이터를 올리면 AI가 분석하고 대시보드를 자동으로 만들어주는 서비스.
+       이 문서는 <b>모든 기능이 무엇을 하는지</b>와 <b>숫자가 어떻게 계산되는지</b>를
+       처음 보는 사람도 이해할 수 있게 풀어 설명합니다.</p>
+    <div class="pills">
+      <span class="pill">Skills.md 기반 선언적 분석</span>
+      <span class="pill">8개 페이지</span>
+      <span class="pill">25+ 분석 Skill</span>
+      <span class="pill">시간축 + 스냅샷 분석</span>
+      <span class="pill">키 없이 즉시 데모</span>
+    </div>
+  </div>
+
+  <!-- 1. 개요 -->
+  <section id="overview">
+    <h2><span class="no">01</span> 서비스 개요</h2>
+    <p class="sub">"무엇을 만들었나"를 한 문단으로.</p>
+    <div class="card">
+      <p>AlphaFolio는 증권사에서 내려받은 <b>CSV/엑셀 한 장</b>이나 직접 입력한 보유 종목만으로
+      포트폴리오를 자동 분석해 <b>수익률·리스크·성과·배당·매매 패턴</b>을 시각화하는 대시보드입니다.</p>
+      <p>가장 큰 차별점은 분석 로직을 코드에 숨기지 않고 <b>Skills.md 문서(25개+)</b>에
+      "무엇을 어떻게 계산할지" 선언적으로 적어둔 점입니다. 문서만 바꾸면 채권·암호화폐 등
+      다른 자산군으로도 확장됩니다 — 이른바 <b>바이브코딩</b> 구조입니다.</p>
+    </div>
+    <div class="grid3">
+      <div class="card"><h4>🎯 누구를 위한 것</h4><p class="muted">엑셀로 수익률을 직접 계산하던
+      개인 투자자. 토스·증권사 앱엔 없는 "왜 샀는지(매매일지)"와 "시장 대비 성과"를 한 곳에서.</p></div>
+      <div class="card"><h4>⚡ 무엇이 다른가</h4><p class="muted">업로드 → 5초 내 자동 대시보드.
+      벤치마크 대비 초과수익, FIFO 실현손익, 배당 캘린더, 종목 상관관계까지 한 번에.</p></div>
+      <div class="card"><h4>🔒 안전</h4><p class="muted">업로드 데이터는 세션 메모리에서만 처리.
+      외부 API 키 불필요(데모 데이터는 오프라인 내장). 모든 화면에 투자 면책 고지.</p></div>
+    </div>
+  </section>
+
+  <!-- 2. 데이터 흐름 -->
+  <section id="flow">
+    <h2><span class="no">02</span> 데이터 흐름 — 업로드에서 리포트까지</h2>
+    <p class="sub">파일 한 장이 대시보드가 되기까지 6단계를 거칩니다.</p>
+    <div class="flow">
+      <div class="step"><div class="ic">📥</div><div class="t">입력</div><div class="d">CSV·엑셀·직접입력·샘플</div></div>
+      <div class="arr">→</div>
+      <div class="step"><div class="ic">🧹</div><div class="t">파싱</div><div class="d">컬럼 매핑·정규화·증권사 인식</div></div>
+      <div class="arr">→</div>
+      <div class="step"><div class="ic">🧮</div><div class="t">분석</div><div class="d">수익률·리스크·시간축 지표</div></div>
+      <div class="arr">→</div>
+      <div class="step"><div class="ic">📊</div><div class="t">시각화</div><div class="d">조건 기반 차트 자동 선택</div></div>
+      <div class="arr">→</div>
+      <div class="step"><div class="ic">💡</div><div class="t">인사이트</div><div class="d">패턴 감지·안전 고지</div></div>
+      <div class="arr">→</div>
+      <div class="step"><div class="ic">📄</div><div class="t">리포트</div><div class="d">HTML·MD·CSV 내보내기</div></div>
+    </div>
+    <div class="tip">💡 각 단계는 <code>src/pipeline/</code> 의 모듈(<code>parser</code> →
+      <code>analyzer</code>/<code>timeseries</code> → <code>visualizer</code> →
+      <code>insight_engine</code>)과 1:1로 대응하며, 규칙은 모두 <code>skills/</code> 문서에 정의돼 있습니다.</div>
+    <h3>분석 모드 — 데이터가 가진 만큼만 분석</h3>
+    <p>업로드된 데이터의 컬럼 구성을 보고 자동으로 분석 깊이를 결정합니다.</p>
+    <table>
+      <tr><th>모드</th><th>조건</th><th>제공 분석</th></tr>
+      <tr><td><code>minimal</code></td><td>보유 종목·수량만</td><td>비중·집중도(HHI)</td></tr>
+      <tr><td><code>standard</code></td><td>+ 매수가·현재가</td><td>+ 수익률·손익·성과</td></tr>
+      <tr><td><code>trade_history</code></td><td>거래내역</td><td>+ 실현손익·승률·회전율</td></tr>
+      <tr><td><code>full</code></td><td>+ 일별 시계열</td><td>+ 자산곡선·낙폭·벤치마크·상관</td></tr>
+    </table>
+  </section>
+
+  <!-- 3. 데모 -->
+  <section id="demo">
+    <h2><span class="no">03</span> 3단계로 끝나는 데모</h2>
+    <p class="sub">평가자가 가장 빠르게 전체 기능을 체험하는 길.</p>
+    <div class="grid3">
+      <div class="card"><h4>1️⃣ 홈 진입</h4><p class="muted"><span class="kbd">🎯 샘플 데이터</span> 탭 선택</p></div>
+      <div class="card"><h4>2️⃣ 풀 시나리오</h4><p class="muted"><span class="kbd">🎬 데모 풀 시나리오</span> 선택 →
+        <span class="kbd">샘플 불러오기</span>. 보유+시계열+배당+매매일지가 한 번에 적재됩니다.</p></div>
+      <div class="card"><h4>3️⃣ 둘러보기</h4><p class="muted">성과분석 → 리스크 → 매매일지 → 리포트 순으로
+        시간축 분석이 모두 켜진 상태를 확인.</p></div>
+    </div>
+    <div class="tip">⚠️ Streamlit 멀티페이지는 <b>사이드바 링크</b>로 이동해야 데이터(세션)가 유지됩니다.
+      브라우저 주소창에 직접 입력하면 새 세션이 열려 데이터가 사라집니다.</div>
+  </section>
+
+  <!-- 4. 페이지별 -->
+  <section id="pages">
+    <h2><span class="no">04</span> 페이지별 기능</h2>
+    <p class="sub">8개 페이지가 각각 무엇을 보여주는지.</p>
+    <div class="grid2">
+      <div class="card"><h4>🏠 홈 (개요)</h4><p class="muted">총 평가금액·수익률·종목 수 KPI,
+        AI 인사이트 카드, 비중·수익률·섹터·기여도 차트, 벤치마크/건강점수/뉴스/외인수급 탭.</p></div>
+      <div class="card"><h4>📊 포트폴리오</h4><p class="muted">종목별 비중 도넛, 섹터 트리맵,
+        시장(KR/US) 비교, 비중 테이블. 사이드바 필터(시장·섹터·수익률 범위) 연동.</p></div>
+      <div class="card"><h4>📈 성과분석</h4><p class="muted"><b>시간축 성과</b>(자산곡선+낙폭, 벤치마크 대비,
+        롤링 변동성·샤프), 배당·인컴, 종목별·섹터별 수익률, 수익률 분포, 수익 기여도.</p></div>
+      <div class="card"><h4>⚠️ 리스크</h4><p class="muted">집중도(HHI)·손실 익스포저 KPI,
+        집중도 막대+누적선, <b>시계열 기반 샤프/MDD/종목 상관 히트맵</b>, 손실 종목 Top.</p></div>
+      <div class="card"><h4>📋 종목 상세</h4><p class="muted">종목 선택 → 재무(PER·PBR·ROE·부채비율),
+        공시·뉴스 타임라인, 캔들+이동평균+거래량, 한 줄 진단 4탭.</p></div>
+      <div class="card"><h4>📄 리포트</h4><p class="muted">전체 요약 + <b>시각화 포함 HTML</b>/Markdown/CSV
+        다운로드. HTML은 인터랙티브 차트가 그대로 포함돼 인쇄→PDF도 가능.</p></div>
+      <div class="card"><h4>📔 매매일지</h4><p class="muted">매매 근거·심리 기록,
+        근거별·감정별 수익률 패턴, <b>거래 성과 탭</b>(FIFO 실현손익·승률·보유기간).</p></div>
+      <div class="card"><h4>🛠️ 관리자</h4><p class="muted">세션 데이터 직접 편집(CRUD),
+        샘플 적재, 무결성 점검, JSON 스냅샷 백업/복원. 변경은 전 페이지 즉시 반영.</p></div>
+    </div>
+  </section>
+
+  <!-- 5. Skills -->
+  <section id="skills">
+    <h2><span class="no">05</span> Skills.md 구조 — 분석 규칙의 단일 진실 공급원</h2>
+    <p class="sub">코드가 아니라 문서가 "무엇을 계산할지" 정의합니다.</p>
+    <div class="card">
+      <p>모든 분석·시각화·인사이트 규칙은 <code>skills/</code> 폴더의 마크다운(YAML 포함)에 선언돼 있고,
+      코드는 그 규칙을 "실행"만 합니다. 함수에 <code>@uses_skill("analysis/basic-metrics")</code>
+      데코레이터를 달면 런타임에 어떤 Skill이 쓰였는지 자동 집계되어 사이드바·리포트에 표시됩니다.</p>
+    </div>
+    <table>
+      <tr><th>도메인</th><th>역할</th><th>예시 파일</th></tr>
+      <tr><td><code>parsing</code> (5)</td><td>파일 인식·컬럼 매핑·정규화·증권사 프리셋·무결성</td><td>column-mapping, broker-presets</td></tr>
+      <tr><td><code>analysis</code> (11)</td><td>수익률·포트폴리오·고급지표·벤치마크·상관·배당·회전율</td><td>advanced-metrics, benchmarks</td></tr>
+      <tr><td><code>viz</code> (3)</td><td>조건 기반 차트 선택·스타일·레이아웃</td><td>chart-selection</td></tr>
+      <tr><td><code>insight</code> (4)</td><td>패턴 감지·표시 규칙·안전 고지·공시 이상</td><td>pattern-rules, safety-disclaimer</td></tr>
+      <tr><td><code>report</code> (4)</td><td>리포트 흐름·섹션·내보내기·에러 처리</td><td>export-rules</td></tr>
+    </table>
+  </section>
+
+  <!-- 6. 기본 지표 -->
+  <section id="f-basic">
+    <h2><span class="no">06</span> 계산 공식 ① 기본 지표</h2>
+    <p class="sub">가장 자주 보는 숫자들. <code>src/pipeline/analyzer.py</code></p>
+
+    <div class="formula">
+      <div class="name">📈 수익률 (Return Rate)</div>
+      <div class="eq">수익률(%) = (현재가 − 매수평균가) ÷ 매수평균가 × 100</div>
+      <div class="desc">한 종목을 산 가격 대비 지금 얼마나 올랐는지. 매수가가 0이면 계산 불가(NaN) 처리.</div>
+      <div class="ex">예) 삼성전자를 평균 <b>60,000원</b>에 사서 현재 <b>69,000원</b> → (69000−60000)/60000×100 = <b>+15.0%</b></div>
+    </div>
+
+    <div class="formula">
+      <div class="name">💰 평가금액 (Valuation) & 비중 (Weight)</div>
+      <div class="eq">평가금액 = 보유수량 × 현재가      비중(%) = 종목 평가금액 ÷ 전체 평가금액 × 100</div>
+      <div class="desc">평가금액은 지금 팔면 받는 돈, 비중은 포트폴리오에서 그 종목이 차지하는 몫.</div>
+      <div class="ex">예) 100주 × 69,000원 = <b>690만원</b>. 전체가 6,900만원이면 비중 = <b>10%</b></div>
+    </div>
+
+    <div class="formula">
+      <div class="name">🧮 총 수익률 (Total Return)</div>
+      <div class="eq">총수익률(%) = (총평가금액 − 총투자원금) ÷ 총투자원금 × 100</div>
+      <div class="desc">개별 종목이 아닌 포트폴리오 전체 기준. 총투자원금 = Σ(수량 × 매수평균가).</div>
+      <div class="ex">예) 원금 1억 → 평가 1억 2,110만원 → <b>+21.1%</b></div>
+    </div>
+
+    <div class="formula">
+      <div class="name">🏆 승률 (Profitable Ratio) — 보유 기준</div>
+      <div class="eq">승률(%) = 수익 종목 수 ÷ 전체 종목 수 × 100</div>
+      <div class="desc">현재 평가손익이 플러스인 종목의 비율. (거래 기준 승률은 §9 참고)</div>
+    </div>
+  </section>
+
+  <!-- 7. 리스크 -->
+  <section id="f-risk">
+    <h2><span class="no">07</span> 계산 공식 ② 리스크 · 고급 지표</h2>
+    <p class="sub">"얼마나 위험한가"를 숫자로. 위험 대비 수익을 평가합니다.</p>
+
+    <div class="formula">
+      <div class="name">🎯 집중도 HHI (허핀달-허시먼 지수)</div>
+      <div class="eq">HHI = Σ (각 종목 비중%)²</div>
+      <div class="desc">한 종목에 쏠릴수록 커집니다. 분산이 잘 되어 있으면 작습니다.</div>
+      <div class="legend"><b>판정:</b> <span class="ok">&lt;1500 분산 양호</span> ·
+        <span style="color:var(--warn)">1500~2500 보통</span> · <span class="up">≥2500 집중 위험</span></div>
+      <div class="ex">예) 비중이 50·30·20%면 HHI = 50²+30²+20² = 2500+900+400 = <b>3800 (집중 위험)</b>.
+        균등 10종목이면 10²×10 = <b>1000 (양호)</b></div>
+    </div>
+
+    <div class="formula">
+      <div class="name">📉 최대 낙폭 MDD (Max Drawdown)</div>
+      <div class="eq">MDD(%) = min( (평가금액 − 그때까지의 최고점) ÷ 최고점 ) × 100</div>
+      <div class="desc">고점 대비 가장 크게 떨어졌던 폭. 투자자가 견뎌야 했던 최악의 손실 구간. 항상 0 이하(음수).</div>
+      <div class="ex">예) 1억 고점 → 9,370만원까지 하락 → MDD = <b>−6.3%</b></div>
+    </div>
+
+    <div class="formula">
+      <div class="name">⚡ 연환산 변동성 (Volatility)</div>
+      <div class="eq">연변동성 = 일간수익률의 표준편차 × √252</div>
+      <div class="desc">가격이 출렁이는 정도. 252는 1년 거래일 수. 클수록 등락이 심함.</div>
+    </div>
+
+    <div class="formula">
+      <div class="name">🥇 샤프 지수 (Sharpe Ratio)</div>
+      <div class="eq">샤프 = (연환산수익률 − 무위험수익률) ÷ 연환산변동성</div>
+      <div class="desc">위험 1단위당 얻은 초과수익. <b>높을수록 효율적</b>. 무위험수익률은 3%(기본값) 가정.
+        보통 1 이상이면 양호, 2 이상이면 우수.</div>
+      <div class="ex">예) 연수익 21% · 변동성 19% → (0.21−0.03)/0.19 ≈ <b>1.98 (우수)</b></div>
+    </div>
+
+    <div class="formula">
+      <div class="name">🛡️ 소르티노 지수 (Sortino Ratio)</div>
+      <div class="eq">소르티노 = (연환산수익률 − 무위험수익률) ÷ 하방 변동성</div>
+      <div class="desc">샤프와 비슷하나 <b>"손실 방향" 변동성만</b> 위험으로 봅니다. 상승 변동은 벌점에서 제외.</div>
+    </div>
+
+    <div class="formula">
+      <div class="name">📐 베타 (Beta)</div>
+      <div class="eq">β = Cov(포트폴리오 수익률, 시장 수익률) ÷ Var(시장 수익률)</div>
+      <div class="desc">시장이 1% 움직일 때 내 포트폴리오가 몇 % 움직이는지. β&gt;1 시장보다 민감, β&lt;1 둔감.</div>
+    </div>
+
+    <div class="formula">
+      <div class="name">🌐 분산비율 (Diversification Ratio)</div>
+      <div class="eq">DR = Σ(wᵢ·σᵢ) ÷ √(wᵀ Σ w)</div>
+      <div class="desc">개별 종목 위험의 단순 합 대비 실제 포트폴리오 위험. <b>1보다 크면 분산 효과 존재</b>,
+        1.5 이상이면 양호. wᵢ=비중, σᵢ=종목 변동성, Σ=공분산행렬.</div>
+    </div>
+  </section>
+
+  <!-- 8. 시간축 -->
+  <section id="f-time">
+    <h2><span class="no">08</span> 계산 공식 ③ 시간축 지표</h2>
+    <p class="sub">일별 시계열이 있을 때 켜지는 분석. <code>src/pipeline/timeseries.py</code></p>
+
+    <div class="formula">
+      <div class="name">📈 자산곡선 (Equity Curve)</div>
+      <div class="eq">평가금액(t) = Σ ( 보유수량 × 그날 종가(t) × 환율 )</div>
+      <div class="desc">보유 종목 전체의 일별 평가금액 추이. 시간에 따른 자산 변화를 한 선으로 표현.
+        해외(USD) 자산은 고정 환율 <code>1,350원/$</code>로 원화 환산(데모 기준).</div>
+    </div>
+
+    <div class="formula">
+      <div class="name">🌊 낙폭 곡선 (Drawdown Series)</div>
+      <div class="eq">낙폭(t) = ( 평가금액(t) ÷ 그때까지 최고점 − 1 ) × 100</div>
+      <div class="desc">매 시점이 직전 고점에서 몇 % 내려와 있는지. 0이면 신고점. 가장 깊은 골이 MDD.</div>
+    </div>
+
+    <div class="formula">
+      <div class="name">🔄 롤링 변동성 · 롤링 샤프 (20일 이동)</div>
+      <div class="eq">최근 20일 구간의 변동성/샤프를 매일 다시 계산해 이어 붙임</div>
+      <div class="desc">위험·효율이 시간에 따라 어떻게 변했는지. 특정 시기에 위험이 급등했는지 포착.</div>
+    </div>
+
+    <div class="formula">
+      <div class="name">📊 벤치마크 대비 (시작=100 정규화)</div>
+      <div class="eq">정규화값(t) = 값(t) ÷ 시작값 × 100</div>
+      <div class="desc">포트폴리오와 코스피·S&P 500을 같은 출발선(100)에 놓고 누적수익률을 비교.
+        끝점 차이(p)가 <b>초과/미달 성과</b>입니다.</div>
+      <div class="ex">예) 포트 121.1 vs 코스피 119.2 → <b>코스피 대비 +1.9p 초과</b></div>
+    </div>
+
+    <div class="formula">
+      <div class="name">🔗 종목 상관계수 (Correlation)</div>
+      <div class="eq">두 종목 일간수익률의 피어슨 상관계수 (−1 ~ +1)</div>
+      <div class="desc">+1이면 똑같이 움직임(분산 효과 없음), 0이면 무관, −1이면 반대로 움직임.
+        평균 상관이 낮을수록 분산이 잘 된 포트폴리오.</div>
+      <div class="ex">예) 평균 상관 <b>0.01</b> → 종목들이 거의 독립적으로 움직임(우수한 분산)</div>
+    </div>
+  </section>
+
+  <!-- 9. 거래·배당 -->
+  <section id="f-trade">
+    <h2><span class="no">09</span> 계산 공식 ④ 거래 · 배당 지표</h2>
+    <p class="sub">매매내역·배당내역이 있을 때.</p>
+
+    <div class="formula">
+      <div class="name">💱 실현손익 (FIFO 매칭)</div>
+      <div class="eq">실현손익 = (매도가 − 매수가) × 수량      손익률(%) = (매도가 ÷ 매수가 − 1) × 100</div>
+      <div class="desc">먼저 산 것을 먼저 판다(First-In-First-Out)는 원칙으로 매수·매도를 짝지어 청산된
+        로트마다 손익을 계산. 아직 안 판 보유분은 제외(평가손익과 구분).</div>
+      <div class="ex">예) 60,000원에 10주 매수 후 69,000원에 10주 매도 →
+        (69000−60000)×10 = <b>+90,000원 (+15%)</b></div>
+    </div>
+
+    <div class="formula">
+      <div class="name">🏆 거래 승률 · 손익비 (Profit Factor)</div>
+      <div class="eq">승률(%) = 이익 청산 수 ÷ 전체 청산 수 × 100      손익비 = 총이익 ÷ 총손실</div>
+      <div class="desc">실제 사고판 결과 기준 성적표. 손익비 2면 번 돈이 잃은 돈의 2배.
+        승률이 낮아도 손익비가 높으면 좋은 전략일 수 있음.</div>
+      <div class="ex">예) 19건 중 14건 이익 → 승률 <b>74%</b>, 총이익/총손실 = <b>손익비 2.34</b></div>
+    </div>
+
+    <div class="formula">
+      <div class="name">⏳ 평균 보유기간 · 회전율 (Turnover)</div>
+      <div class="eq">평균보유일 = Σ(매도일 − 매수일) ÷ 청산 건수<br>연 회전율(%) = (연간 거래대금 ÷ 평균 보유가치) × 100</div>
+      <div class="desc">얼마나 자주 사고파는지. 회전율이 높으면 단타 성향 → 수수료·세금 부담 증가 신호.</div>
+    </div>
+
+    <div class="formula">
+      <div class="name">💵 배당 수익률 (Dividend Yield)</div>
+      <div class="eq">연환산 배당 = 수령 배당 합계 × (365 ÷ 집계 기간일수)<br>배당수익률(%) = 연환산 배당 ÷ 평가금액 × 100</div>
+      <div class="desc">보유만으로 받는 현금흐름. 6개월치 배당을 1년 기준으로 환산해 평가금액과 비교.</div>
+      <div class="ex">예) 6개월 294만원 → 연환산 약 1,179만원 / 평가 5.1억 → <b>2.31%</b></div>
+    </div>
+  </section>
+
+  <!-- 10. 용어 -->
+  <section id="glossary">
+    <h2><span class="no">10</span> 한눈에 보는 용어 사전</h2>
+    <table>
+      <tr><th>용어</th><th>한 줄 설명</th><th>좋은 방향</th></tr>
+      <tr><td>수익률</td><td>산 가격 대비 등락</td><td>높을수록 ↑</td></tr>
+      <tr><td>HHI</td><td>종목 쏠림 정도</td><td>낮을수록 분산 ↑</td></tr>
+      <tr><td>MDD</td><td>고점 대비 최대 하락</td><td>0에 가까울수록 ↑</td></tr>
+      <tr><td>변동성</td><td>가격 출렁임</td><td>낮을수록 안정 ↑</td></tr>
+      <tr><td>샤프</td><td>위험당 초과수익</td><td>높을수록 효율 ↑ (1+ 양호)</td></tr>
+      <tr><td>소르티노</td><td>하방위험당 수익</td><td>높을수록 ↑</td></tr>
+      <tr><td>베타</td><td>시장 민감도</td><td>성향에 따라(1 기준)</td></tr>
+      <tr><td>분산비율</td><td>분산 효과 크기</td><td>1 초과면 효과 있음</td></tr>
+      <tr><td>상관계수</td><td>함께 움직이는 정도</td><td>낮을수록 분산 ↑</td></tr>
+      <tr><td>손익비</td><td>번 돈 ÷ 잃은 돈</td><td>1 초과면 우상향</td></tr>
+      <tr><td>회전율</td><td>매매 빈도</td><td>과도하면 비용 ↑</td></tr>
+      <tr><td>배당수익률</td><td>보유로 받는 현금흐름</td><td>목적에 따라</td></tr>
+    </table>
+    <div class="tip">⚠️ 본 문서의 수치 예시는 내장 데모 데이터 기준이며, 모든 분석은 통계 요약일 뿐
+      투자 자문이 아닙니다. 실제 투자 판단의 책임은 투자자 본인에게 있습니다.</div>
+  </section>
+
+  <footer>
+    AlphaFolio — Skills.md 기반 투자 데이터 시각화 대시보드 · 기능 & 계산 공식 가이드<br>
+    이 문서는 정적 HTML로, 브라우저에서 바로 열거나 인쇄(→ PDF)할 수 있습니다.
+  </footer>
+</main>
+</div>
+</body>
+</html>
