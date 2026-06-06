@@ -442,6 +442,273 @@ def generate_trades(
     return out
 
 
+# ─────────────────────────────────────────────────────────────────
+# 시계열·배당·매매일지 (A1 보강 — 데모 풀 시나리오)
+#
+# 모두 결정론적·오프라인 생성. Streamlit Cloud(키 없음)에서도 동일 산출.
+# - sample_prices.csv     : 6개월 일별 종가(보유종목 + 벤치마크 2종), long 포맷
+# - sample_dividends.csv  : 최근 6개월 배당 지급 내역(종목별 분기/반기/연 1회)
+# - sample_journal.csv    : 매매일지 시드(근거·감정·메모·실현수익률)
+# ─────────────────────────────────────────────────────────────────
+
+TS_TRADING_DAYS = 126  # ~6개월 영업일
+
+# 자산별 연환산 변동성 (GBM σ)
+_TS_VOL: dict[str, float] = {
+    "005930": 0.34, "000660": 0.42, "035720": 0.46, "035420": 0.40,
+    "051910": 0.36, "005380": 0.30,
+    "SPY": 0.15, "QQQ": 0.20, "VTI": 0.16, "SCHD": 0.13,
+    "^KOSPI": 0.16, "^SP500": 0.14,
+}
+
+# 6개월 누적 추세(종가 끝점 대비 시작점) — 종목별 스토리 부여
+_TS_TREND: dict[str, float] = {
+    "005930": 0.18, "000660": 0.30, "035720": -0.12, "035420": 0.04,
+    "051910": -0.07, "005380": 0.13,
+    "SPY": 0.11, "QQQ": 0.15, "VTI": 0.10, "SCHD": 0.05,
+    "^KOSPI": 0.09, "^SP500": 0.11,
+}
+
+# 벤치마크 끝점 수준 (지수 포인트)
+_BENCH_END: dict[str, tuple[str, float]] = {
+    "^KOSPI": ("코스피", 2680.0),
+    "^SP500": ("S&P 500", 6010.0),
+}
+
+# 배당 스케줄: ticker → (연 지급횟수, 주당배당금 DPS, 통화, 시장)
+# DPS 는 2026년 기준 현실값 근사. 카카오는 무배당이라 제외.
+_DIV_SCHEDULE: dict[str, tuple[int, float, str, str]] = {
+    "005930": (4, 361.0, "KRW", "KR"),     # 삼성전자 분기배당
+    "000660": (1, 1500.0, "KRW", "KR"),    # SK하이닉스 연배당(반기 일부)
+    "035420": (1, 1206.0, "KRW", "KR"),    # NAVER 연배당
+    "051910": (1, 10000.0, "KRW", "KR"),   # LG화학 연배당
+    "005380": (2, 6000.0, "KRW", "KR"),    # 현대차 중간+결산
+    "SPY": (4, 1.75, "USD", "US"),
+    "QQQ": (4, 0.70, "USD", "US"),
+    "VTI": (4, 0.95, "USD", "US"),
+    "SCHD": (4, 0.27, "USD", "US"),
+}
+
+
+def _gbm_path(end_price: float, trend: float, vol: float,
+              n_days: int, rng: np.random.Generator) -> np.ndarray:
+    """끝점이 end_price 로 고정되는 GBM 일별 종가 경로 생성.
+
+    log 수익률 누적 경로를 만든 뒤 마지막 값으로 정규화해 끝점을 고정한다.
+    이렇게 하면 모양(변동성·추세)은 랜덤이되 최종 종가는 현재가와 일치.
+    """
+    sigma_d = vol / np.sqrt(252.0)
+    mu_d = np.log1p(trend) / n_days  # 6개월에 trend 만큼 상승하는 드리프트
+    shocks = rng.normal(0.0, 1.0, n_days)
+    log_ret = (mu_d - 0.5 * sigma_d ** 2) + sigma_d * shocks
+    path = np.exp(np.cumsum(log_ret))  # 1 근처에서 시작
+    start_price = end_price / path[-1]
+    return start_price * path
+
+
+def _business_days(end_date: str, n_days: int) -> pd.DatetimeIndex:
+    """end_date 로 끝나는 n_days 영업일 인덱스."""
+    end = pd.Timestamp(datetime.strptime(end_date, "%Y%m%d"))
+    return pd.bdate_range(end=end, periods=n_days)
+
+
+def generate_prices(end_date: str = "20260508") -> Path:
+    """sample_prices.csv — 보유종목 10종 + 벤치마크 2종, 6개월 일별 종가(long)."""
+    rng = np.random.default_rng(RANDOM_SEED + 10)
+    dates = _business_days(end_date, TS_TRADING_DAYS)
+    # 오프라인·결정론 보장 위해 fallback 가격을 끝점으로 사용(런타임은 실시세 재주입)
+    prices = dict(_FALLBACK_PRICES)
+    kr_set = {t for t, _, _ in KR_TICKERS}
+    frames = []
+    # 보유 종목
+    for ticker, name, _sector in KR_TICKERS + US_TICKERS:
+        is_kr = ticker in kr_set
+        end_px = prices.get(ticker, 100000.0 if is_kr else 100.0)
+        path = _gbm_path(end_px, _TS_TREND[ticker], _TS_VOL[ticker],
+                         TS_TRADING_DAYS, rng)
+        frames.append(pd.DataFrame({
+            "date": dates.strftime("%Y-%m-%d"),
+            "ticker": ticker,
+            "name": name,
+            "close": [_round_price(p, is_kr) for p in path],
+        }))
+    # 벤치마크
+    for bt, (bname, bend) in _BENCH_END.items():
+        path = _gbm_path(bend, _TS_TREND[bt], _TS_VOL[bt], TS_TRADING_DAYS, rng)
+        frames.append(pd.DataFrame({
+            "date": dates.strftime("%Y-%m-%d"),
+            "ticker": bt,
+            "name": bname,
+            "close": [round(p, 2) for p in path],
+        }))
+    out_df = pd.concat(frames, ignore_index=True)
+
+    DATA_DIR.mkdir(exist_ok=True)
+    out = DATA_DIR / "sample_prices.csv"
+    with out.open("w", encoding="utf-8-sig", newline="") as f:
+        f.write(f"# AlphaFolio 시계열 샘플 (6개월 일별 종가, 생성: {end_date})\n")
+        f.write("# long 포맷: date,ticker,name,close — 벤치마크 ^KOSPI/^SP500 포함\n")
+        out_df.to_csv(f, index=False)
+    print(f"✅ {out} ({len(out_df)}행)")
+    return out
+
+
+def _holdings_qty(end_date: str) -> dict[str, int]:
+    """배당 금액 계산용 보유 수량 — 커밋된 sample_full.csv 우선, 없으면 재생성."""
+    full = DATA_DIR / "sample_full.csv"
+    if full.exists():
+        df = pd.read_csv(full, comment="#", dtype=str)
+        return {str(r["ticker"]): int(float(r["quantity"])) for _, r in df.iterrows()}
+    rng = np.random.default_rng(RANDOM_SEED)
+    hold = _build_holdings(rng)
+    return {str(r["ticker"]): int(r["quantity"]) for _, r in hold.iterrows()}
+
+
+def generate_dividends(end_date: str = "20260508") -> Path:
+    """sample_dividends.csv — 최근 6개월 배당 지급 내역."""
+    end = datetime.strptime(end_date, "%Y%m%d")
+    start = end - timedelta(days=182)
+    qty_map = _holdings_qty(end_date)
+    name_map = {t: n for t, n, _ in KR_TICKERS + US_TICKERS}
+    rows = []
+    for ticker, (freq, dps, ccy, market) in _DIV_SCHEDULE.items():
+        qty = qty_map.get(ticker, 0)
+        if qty <= 0:
+            continue
+        # 지급일: 분기배당이면 분기말 근처, 연배당이면 1회. 윈도우 내 분만.
+        interval = max(1, round(365 / freq))
+        # 마지막 지급을 end 30일 전쯤으로 두고 역산
+        pay = end - timedelta(days=25)
+        for _ in range(freq):
+            if pay >= start:
+                amount = round(dps * qty, 2) if market == "US" else round(dps * qty)
+                rows.append({
+                    "pay_date": pay.strftime("%Y-%m-%d"),
+                    "ticker": ticker,
+                    "name": name_map.get(ticker, ticker),
+                    "market": market,
+                    "currency": ccy,
+                    "dps": dps,
+                    "quantity": qty,
+                    "amount": amount,
+                })
+            pay = pay - timedelta(days=interval)
+    df = pd.DataFrame(rows).sort_values("pay_date").reset_index(drop=True)
+
+    DATA_DIR.mkdir(exist_ok=True)
+    out = DATA_DIR / "sample_dividends.csv"
+    with out.open("w", encoding="utf-8-sig", newline="") as f:
+        f.write(f"# AlphaFolio 배당 샘플 (최근 6개월, 생성: {end_date})\n")
+        f.write("# pay_date,ticker,name,market,currency,dps,quantity,amount\n")
+        df.to_csv(f, index=False)
+    print(f"✅ {out} ({len(df)}건)")
+    return out
+
+
+# 매매일지 시드용 근거·감정·메모 템플릿 (종목·매매방향별 그럴듯한 스토리)
+_JOURNAL_TEMPLATES: dict[str, dict] = {
+    "buy_good": {
+        "reason": "📊 재무분석 기반", "emotion": "🧠 냉정·분석적", "result": "✅ 예상대로",
+        "memos": [
+            "분기 실적 서프라이즈 + 외국인 순매수 전환 확인 후 분할 매수.",
+            "PER 업종 평균 하회 구간, 밸류에이션 매력 판단해 비중 확대.",
+            "신규 수주·가이던스 상향 공시 확인 후 진입.",
+        ],
+    },
+    "buy_fomo": {
+        "reason": "😰 FOMO", "emotion": "🤑 욕심", "result": "❌ 예상과 반대",
+        "memos": [
+            "급등 뉴스 보고 추격 매수… 고점 근처였음. 다음엔 기다리자.",
+            "커뮤니티 분위기에 휩쓸려 진입. 근거 부족했음.",
+        ],
+    },
+    "sell_win": {
+        "reason": "🔄 리밸런싱", "emotion": "🧠 냉정·분석적", "result": "✅ 예상대로",
+        "memos": [
+            "목표가 도달 + 비중 과다로 일부 차익 실현, 분산 회복.",
+            "단기 과열 신호(RSI 70+) 보고 절반 익절.",
+        ],
+    },
+    "sell_loss": {
+        "reason": "😨 공포 매도", "emotion": "😱 공포", "result": "❌ 예상과 반대",
+        "memos": [
+            "지수 급락에 패닉 손절… 며칠 뒤 반등. 손절 룰 재정비 필요.",
+            "악재 공시에 놀라 매도. 펀더멘털 훼손 아니었는데 과민반응.",
+        ],
+    },
+    "sell_neutral": {
+        "reason": "💡 업황 전망", "emotion": "😐 중립", "result": "📊 아직 판단 불가",
+        "memos": [
+            "업황 둔화 전망에 선제적 비중 축소.",
+            "환율·금리 불확실성 헤지 차원 일부 정리.",
+        ],
+    },
+}
+
+
+def generate_journal(end_date: str = "20260508") -> Path:
+    """sample_journal.csv — sample_trades.csv 기반 매매일지 시드.
+
+    각 거래에 근거·감정·메모·결과를 부여. 매도는 실현수익률(return_pct) 포함.
+    수익/손실 라벨은 trade price 대비 직전 평균 매수가 비교로 부여.
+    """
+    rng = np.random.default_rng(RANDOM_SEED + 11)
+    trades_path = DATA_DIR / "sample_trades.csv"
+    if not trades_path.exists():
+        generate_trades(end_date)
+    trades = pd.read_csv(trades_path, comment="#", dtype=str)
+    trades["price"] = trades["price"].astype(float)
+    trades["quantity"] = trades["quantity"].astype(float)
+
+    # 종목별 가중평균 매수가 추적 → 매도 시 실현수익률 계산
+    avg_cost: dict[str, float] = {}
+    held: dict[str, float] = {}
+    rows = []
+    for _, t in trades.iterrows():
+        tk, side, px, qty = t["ticker"], t["side"], t["price"], t["quantity"]
+        if side == "buy":
+            prev_q, prev_c = held.get(tk, 0.0), avg_cost.get(tk, px)
+            new_q = prev_q + qty
+            avg_cost[tk] = (prev_c * prev_q + px * qty) / new_q if new_q else px
+            held[tk] = new_q
+            kind = "buy_fomo" if rng.random() < 0.28 else "buy_good"
+            ret = None
+        else:  # sell
+            cost = avg_cost.get(tk, px)
+            ret = round((px / cost - 1) * 100, 1) if cost else 0.0
+            held[tk] = max(0.0, held.get(tk, 0.0) - qty)
+            if ret >= 3:
+                kind = "sell_win"
+            elif ret <= -3:
+                kind = "sell_loss"
+            else:
+                kind = "sell_neutral"
+        tpl = _JOURNAL_TEMPLATES[kind]
+        rows.append({
+            "date": t["trade_date"],
+            "ticker": t["name"],  # 일지는 종목명 표기 (페이지 관례)
+            "side": "매수" if side == "buy" else "매도",
+            "price": px,
+            "qty": int(qty),
+            "return_pct": ret,
+            "reason_tag": tpl["reason"],
+            "emotion_tag": tpl["emotion"],
+            "result_tag": tpl["result"],
+            "memo": tpl["memos"][int(rng.integers(0, len(tpl["memos"])))],
+        })
+    # 너무 많으면 시연용으로 최근 18건만
+    df = pd.DataFrame(rows).tail(18).reset_index(drop=True)
+
+    DATA_DIR.mkdir(exist_ok=True)
+    out = DATA_DIR / "sample_journal.csv"
+    with out.open("w", encoding="utf-8-sig", newline="") as f:
+        f.write(f"# AlphaFolio 매매일지 시드 (생성: {end_date})\n")
+        f.write("# date,ticker,side,price,qty,return_pct,reason_tag,emotion_tag,result_tag,memo\n")
+        df.to_csv(f, index=False)
+    print(f"✅ {out} ({len(df)}건)")
+    return out
+
+
 def main():
     p = argparse.ArgumentParser()
     p.add_argument(
@@ -449,7 +716,7 @@ def main():
         choices=[
             "full", "kr_basic", "trades",
             "conservative", "balanced", "aggressive",
-            "personas", "all",
+            "personas", "prices", "dividends", "journal", "demo", "all",
         ],
         default="full",
     )
@@ -469,6 +736,15 @@ def main():
         generate_persona("balanced", args.date)
     if args.variant in ("aggressive", "personas", "all"):
         generate_persona("aggressive", args.date)
+    # A1: 시계열·배당·매매일지 (데모 풀 시나리오)
+    if args.variant in ("trades", "demo", "all"):
+        generate_trades(args.date)  # journal 의 선행 의존(없으면 자동 생성)
+    if args.variant in ("prices", "demo", "all"):
+        generate_prices(args.date)
+    if args.variant in ("dividends", "demo", "all"):
+        generate_dividends(args.date)
+    if args.variant in ("journal", "demo", "all"):
+        generate_journal(args.date)
 
 
 if __name__ == "__main__":

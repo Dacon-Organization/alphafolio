@@ -450,3 +450,68 @@ python tests/smoke_e2e.py
 ```
 
 기대: 19 passed / `ALL SMOKE PASSED`.
+
+---
+
+## A 시리즈 — Demo Day 보강 (시간축 분석 + 관리자 모드)
+
+PLAF Demo Day 시연 강화를 위해 **시간축(시계열) 분석**, **시각화 포함 리포트**,
+**관리자 모드**를 추가했다. 모든 데이터는 결정론적·오프라인 생성이라 키 없이
+Streamlit Cloud 에서 즉시 동작한다.
+
+### A1 — 샘플 데이터 확장 (시계열·배당·매매일지)
+
+| 파일 | 내용 | 활성화 분석 |
+|------|------|------------|
+| `data/sample_prices.csv` | 6개월 일별 종가(보유 10종 + 벤치마크 `^KOSPI`/`^SP500`), long 포맷 | 자산곡선·낙폭·롤링·벤치마크·상관 |
+| `data/sample_dividends.csv` | 최근 6개월 배당 지급 내역(분기/반기/연) | 배당·인컴 분석 |
+| `data/sample_journal.csv` | 매매일지 시드(근거·감정·메모·실현수익률) | 매매일지 패턴 분석 |
+
+```powershell
+# 시계열·배당·매매일지 일괄 생성 (오프라인, fallback 가격 기준 결정론)
+python scripts/generate_samples.py --variant demo
+```
+
+홈 → 샘플 → **🎬 데모 풀 시나리오** 한 번으로 보유+시계열+배당+매매일지를
+`session_state`(`df`, `prices_long`, `dividends`, `trades`, `journal_entries`)에 적재.
+적재 로직: `src/pipeline/demo_seed.py`.
+
+### A2 — 시간축 시각화 (`src/pipeline/timeseries.py` + `visualizer.py`)
+
+- **성과분석**: 자산곡선+낙폭, 벤치마크 대비(시작=100), 롤링 변동성·샤프, 배당·인컴
+- **리스크**: 시계열 기반 샤프/MDD + 종목 상관 히트맵 + 평균 상관
+- **매매일지 › 거래 성과**: FIFO 실현손익 타임라인, 승/패 도넛, 보유기간 분포, 종목별 실현손익
+
+핵심 계산: `portfolio_equity_curve`(보유×일별종가, USD 고정환율 환산),
+`realized_trades`(FIFO 매칭), `dividend_summary`(연환산 수익률).
+이로써 휴면 상태였던 skill 4종(benchmarks, correlation-diversification,
+income-analysis, turnover-holding)이 런타임에 활성화된다.
+
+### A3 — 시각화 포함 HTML 리포트 (`src/pipeline/html_report.py`)
+
+리포트 페이지에 **📊 HTML** 다운로드 추가. Plotly 차트를 **인터랙티브 그대로**
+임베드(plotly.js CDN 1회 로드, kaleido 등 추가 의존성 0). 브라우저로 열거나
+인쇄→PDF 변환 가능. CSV/MD 는 기존대로 유지.
+
+### A4 — 관리자 모드 (`pages/7_🛠️_관리자.py`)
+
+세션 데이터를 직접 관리하는 콘솔(실제 DB 미도입, 세션 메모리 기반).
+
+| 탭 | 기능 |
+|----|------|
+| 📊 데이터 편집 | 보유/거래/시계열/배당 `data_editor` CRUD → 저장 시 전 페이지 즉시 반영 |
+| 📔 매매일지 | 일지 항목 표 편집 |
+| 🗂️ 샘플 관리 | `data/sample_*.csv` 미리보기 + 임의 세션 키로 적재 |
+| 🔍 무결성 | 필수 컬럼·중복·음수·결측 점검 + `session_state` 인스펙터 |
+| 💾 스냅샷 | 세션 전체 JSON 백업/복원 |
+
+### A 시리즈 테스트
+
+```powershell
+$env:PYTHONUTF8=1
+python -m pytest tests/test_timeseries.py -q   # 9 passed
+```
+
+### 의존성 변경
+
+- `streamlit>=1.57.0` (번들 agent-skills `developing-with-streamlit` 활용)

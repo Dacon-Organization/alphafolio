@@ -232,6 +232,55 @@ def _build_markdown(
     return buf.getvalue()
 
 
+def _build_html_report(df: pd.DataFrame, summary: dict, insights: list) -> str:
+    """시각화 포함 HTML 리포트 생성 (A3).
+
+    기본 구성 차트 + (데모 풀 시나리오 시) 시계열·배당 차트를 임베드.
+    """
+    from src.pipeline.html_report import build_html_report
+
+    charts = [
+        ("종목별 비중", select_chart("portfolio_composition.donut", df)),
+        ("섹터 배분", select_chart("sector_allocation.treemap", df)),
+        ("종목별 수익률", select_chart("return_analysis.horizontal_bar", df)),
+        ("수익 기여도", select_chart("profit_contribution.waterfall", df)),
+    ]
+
+    extra: list = []
+    prices = st.session_state.get("prices_long")
+    holdings = st.session_state.get("df")
+    if prices is not None and holdings is not None:
+        from src.pipeline import timeseries as ts
+        from src.pipeline.visualizer import (
+            benchmark_compare_chart,
+            dividend_monthly_chart,
+            equity_curve_chart,
+        )
+
+        equity = ts.portfolio_equity_curve(prices, holdings)
+        if not equity.empty:
+            ts_charts = [
+                ("자산곡선 + 낙폭", equity_curve_chart(equity, ts.drawdown_series(equity))),
+                ("벤치마크 대비", benchmark_compare_chart(ts.benchmark_compare(prices, holdings))),
+            ]
+            dividends = st.session_state.get("dividends")
+            if dividends is not None and not dividends.empty:
+                ds = ts.dividend_summary(dividends, float(equity.iloc[-1]))
+                if ds:
+                    ts_charts.append(("월별 배당", dividend_monthly_chart(ds["by_month"])))
+            extra.append(("시간축 성과", ts_charts))
+
+    return build_html_report(
+        title="포트폴리오 리포트",
+        filename=str(st.session_state.get("filename", "(unknown)")),
+        summary=summary,
+        insights=insights,
+        charts=charts,
+        disclaimer_lines=DISCLAIMER_LINES,
+        extra_sections=extra or None,
+    )
+
+
 def main() -> None:
     trace.record("report/report-flow", "리포트 페이지 진입 — 7섹션 + MD/CSV export 흐름")
     actions = render_sidebar(show_filters=True)
@@ -266,26 +315,39 @@ def main() -> None:
     filename = st.session_state.get("filename", "(unknown)")
     now = datetime.now().strftime("%Y-%m-%d %H:%M")
 
+    html_text = _build_html_report(df_filtered, summary, insights)
+    ts_stamp = datetime.now().strftime("%Y%m%d_%H%M")
+
     head_l, head_r = st.columns([3, 2])
     with head_l:
         st.title("📄 포트폴리오 리포트")
         st.caption(f"데이터: `{filename}` · 생성 시각: {now} (KST)")
     with head_r:
         st.markdown("<div style='height:24px;'></div>", unsafe_allow_html=True)
-        bcol_l, bcol_r = st.columns(2)
-        with bcol_l:
+        bcol1, bcol2, bcol3 = st.columns(3)
+        with bcol1:
             st.download_button(
-                "📥 Markdown",
+                "📊 HTML",
+                data=html_text.encode("utf-8"),
+                file_name=f"alphafolio_report_{ts_stamp}.html",
+                mime="text/html",
+                use_container_width=True,
+                type="primary",
+                help="차트가 그대로 포함된 인터랙티브 리포트 (브라우저로 열기 / 인쇄→PDF)",
+            )
+        with bcol2:
+            st.download_button(
+                "📥 MD",
                 data=md_text.encode("utf-8"),
-                file_name=f"alphafolio_report_{datetime.now().strftime('%Y%m%d_%H%M')}.md",
+                file_name=f"alphafolio_report_{ts_stamp}.md",
                 mime="text/markdown",
                 use_container_width=True,
             )
-        with bcol_r:
+        with bcol3:
             st.download_button(
                 "📥 CSV",
                 data=csv_text.encode("utf-8-sig"),
-                file_name=f"alphafolio_stocks_{datetime.now().strftime('%Y%m%d_%H%M')}.csv",
+                file_name=f"alphafolio_stocks_{ts_stamp}.csv",
                 mime="text/csv",
                 use_container_width=True,
             )

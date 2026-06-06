@@ -276,6 +276,88 @@ def _render_entry_list(df: pd.DataFrame) -> None:
         )
 
 
+# ─── 거래 성과 (실현손익) ──────────────────────────────────────────
+
+def _render_trade_performance() -> None:
+    """업로드/시드된 거래내역(session_state.trades) 기반 실현손익 분석.
+
+    FIFO 매칭으로 청산 로트별 손익·승률·보유기간을 계산.
+    """
+    trades = st.session_state.get("trades")
+    if trades is None or getattr(trades, "empty", True):
+        st.info(
+            "📈 거래 성과 분석을 위해 **거래내역(trade_date, side, ...)** 이 필요합니다.\n\n"
+            "🏠 홈 → 샘플 → **🎬 데모 풀 시나리오**를 불러오면 36건 거래내역이 자동 적재됩니다."
+        )
+        return
+
+    from src.pipeline import timeseries as ts
+    from src.pipeline.visualizer import (
+        holding_period_hist,
+        realized_pl_timeline,
+        win_loss_donut,
+    )
+
+    realized = ts.realized_trades(trades)
+    if realized.empty:
+        st.warning("청산(매수→매도)된 거래가 없어 실현손익을 계산할 수 없습니다.")
+        return
+    stats = ts.trade_stats(realized)
+
+    st.markdown("### 📈 실현손익 분석")
+    st.caption("매수·매도를 FIFO로 매칭해 청산된 로트별 손익을 계산합니다.")
+
+    c1, c2, c3, c4 = st.columns(4)
+    c1.metric("총 실현손익", f"{stats['total_pl']:,.0f}원")
+    c2.metric("승률", f"{stats['win_rate']:.0f}%",
+              delta=f"{stats['win_count']}승 {stats['loss_count']}패", delta_color="off")
+    pf = stats["profit_factor"]
+    c3.metric("손익비 (Profit Factor)", "∞" if pf == float("inf") else f"{pf:.2f}")
+    c4.metric("평균 보유기간", f"{stats['avg_holding_days']:.0f}일")
+
+    st.divider()
+    colA, colB = st.columns([2, 1])
+    with colA:
+        st.caption("청산 시점별 실현손익 + 누적")
+        fig = realized_pl_timeline(realized)
+        if fig:
+            st.plotly_chart(fig, use_container_width=True, config={"displayModeBar": False})
+    with colB:
+        st.caption("승/패 비율")
+        fig = win_loss_donut(stats)
+        if fig:
+            st.plotly_chart(fig, use_container_width=True, config={"displayModeBar": False})
+
+    cC, cD = st.columns(2)
+    with cC:
+        st.caption("보유기간 분포")
+        fig = holding_period_hist(realized)
+        if fig:
+            st.plotly_chart(fig, use_container_width=True, config={"displayModeBar": False})
+    with cD:
+        st.caption("종목별 실현손익 Top")
+        by_tk = (
+            realized.groupby("name", as_index=False)["pl"].sum()
+            .sort_values("pl", ascending=False)
+        )
+        by_tk["pl"] = by_tk["pl"].round(0)
+        st.dataframe(
+            by_tk.rename(columns={"name": "종목", "pl": "실현손익(원)"}),
+            use_container_width=True, hide_index=True,
+            column_config={"실현손익(원)": st.column_config.NumberColumn(format="%,d")},
+        )
+
+    with st.expander("📋 청산 로트 상세", expanded=False):
+        detail = realized.copy()
+        detail["buy_date"] = pd.to_datetime(detail["buy_date"]).dt.strftime("%Y-%m-%d")
+        detail["sell_date"] = pd.to_datetime(detail["sell_date"]).dt.strftime("%Y-%m-%d")
+        detail = detail[["name", "buy_date", "sell_date", "quantity",
+                         "buy_price", "sell_price", "pl", "pl_pct", "holding_days"]]
+        detail.columns = ["종목", "매수일", "매도일", "수량", "매수가", "매도가",
+                          "손익(원)", "손익률(%)", "보유일"]
+        st.dataframe(detail, use_container_width=True, hide_index=True)
+
+
 # ─── 메인 ─────────────────────────────────────────────────────────
 
 def main() -> None:
@@ -293,7 +375,9 @@ def main() -> None:
         "데이터는 세션 동안 유지됩니다."
     )
 
-    tab_new, tab_list, tab_stats = st.tabs(["✏️ 기록 추가", "📋 기록 목록", "📊 패턴 분석"])
+    tab_new, tab_list, tab_stats, tab_perf = st.tabs(
+        ["✏️ 기록 추가", "📋 기록 목록", "📊 패턴 분석", "📈 거래 성과"]
+    )
 
     journal_df = _get_df()
 
@@ -315,6 +399,9 @@ def main() -> None:
             )
         else:
             _render_stats(journal_df)
+
+    with tab_perf:
+        _render_trade_performance()
 
 
 if __name__ == "__main__":

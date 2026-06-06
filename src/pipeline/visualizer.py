@@ -378,6 +378,230 @@ def correlation_heatmap(corr_df: pd.DataFrame) -> go.Figure | None:
     return _apply_base(fig, margin=dict(t=20, b=40, l=40, r=20))
 
 
+# ═══════════════════════════════════════════════════════════════════
+# 시간축 차트 (A2) — 시계열·거래·배당 데이터 기반
+# ═══════════════════════════════════════════════════════════════════
+from plotly.subplots import make_subplots  # noqa: E402
+
+
+@uses_skill("viz/chart-style", "analysis/advanced-metrics")
+def equity_curve_chart(equity: pd.Series, drawdown: pd.Series | None = None) -> go.Figure | None:
+    """포트폴리오 자산곡선 + (옵션) 하단 수중곡선(낙폭) 서브플롯."""
+    if equity is None or equity.empty:
+        return None
+    has_dd = drawdown is not None and not drawdown.empty
+    if has_dd:
+        fig = make_subplots(
+            rows=2, cols=1, shared_xaxes=True, vertical_spacing=0.06,
+            row_heights=[0.72, 0.28],
+            subplot_titles=("포트폴리오 평가금액", "낙폭 (Drawdown)"),
+        )
+    else:
+        fig = go.Figure()
+
+    line = go.Scatter(
+        x=equity.index, y=equity.values, mode="lines",
+        line=dict(color=DARK_QUALITATIVE[0], width=2),
+        fill="tozeroy", fillcolor="rgba(56,139,253,0.10)",
+        name="평가금액",
+        hovertemplate="%{x|%Y-%m-%d}<br>%{y:,.0f}원<extra></extra>",
+    )
+    if has_dd:
+        fig.add_trace(line, row=1, col=1)
+        fig.add_trace(go.Scatter(
+            x=drawdown.index, y=drawdown.values, mode="lines",
+            line=dict(color=SEMANTIC["down"], width=1),
+            fill="tozeroy", fillcolor="rgba(59,130,246,0.18)",
+            name="낙폭",
+            hovertemplate="%{x|%Y-%m-%d}<br>낙폭 %{y:.1f}%<extra></extra>",
+        ), row=2, col=1)
+        fig.update_yaxes(title_text="원", gridcolor=SURFACE["overlay"], row=1, col=1)
+        fig.update_yaxes(title_text="%", gridcolor=SURFACE["overlay"], row=2, col=1)
+        fig.update_xaxes(gridcolor=SURFACE["overlay"], row=2, col=1)
+    else:
+        fig.add_trace(line)
+        fig.update_yaxes(title_text="원", gridcolor=SURFACE["overlay"])
+    fig = _apply_base(fig, showlegend=False, margin=dict(t=40, b=20, l=20, r=20))
+    if has_dd:  # subplot 제목 색상 보정
+        for ann in fig.layout.annotations:
+            ann.font.color = TEXT["secondary"]
+            ann.font.size = 12
+    return fig
+
+
+@uses_skill("viz/chart-style", "analysis/benchmarks")
+def benchmark_compare_chart(compare_df: pd.DataFrame) -> go.Figure | None:
+    """포트폴리오 vs 벤치마크 누적수익률(시작=100) 멀티라인."""
+    if compare_df is None or compare_df.empty:
+        return None
+    fig = go.Figure()
+    palette = {"포트폴리오": SEMANTIC["up"]}
+    for i, col in enumerate(compare_df.columns):
+        color = palette.get(col, DARK_QUALITATIVE[(i + 1) % len(DARK_QUALITATIVE)])
+        width = 3 if col == "포트폴리오" else 1.6
+        dash = "solid" if col == "포트폴리오" else "dot"
+        fig.add_trace(go.Scatter(
+            x=compare_df.index, y=compare_df[col], mode="lines", name=col,
+            line=dict(color=color, width=width, dash=dash),
+            hovertemplate=f"<b>{col}</b><br>%{{x|%Y-%m-%d}}: %{{y:.1f}}<extra></extra>",
+        ))
+    fig.add_hline(y=100, line_dash="dot", line_color=TEXT["tertiary"], line_width=1)
+    return _apply_base(
+        fig,
+        yaxis=dict(title="누적수익률 (시작=100)", gridcolor=SURFACE["overlay"]),
+        xaxis=dict(gridcolor=SURFACE["overlay"]),
+        legend=dict(orientation="h", y=1.1, x=0, bgcolor="rgba(0,0,0,0)",
+                    font=dict(color=TEXT["secondary"])),
+        margin=dict(t=40, b=20, l=20, r=20),
+    )
+
+
+@uses_skill("viz/chart-style", "analysis/advanced-metrics")
+def rolling_metrics_chart(roll_df: pd.DataFrame) -> go.Figure | None:
+    """롤링 변동성(좌축) + 롤링 샤프(우축) 이중 라인."""
+    if roll_df is None or roll_df.empty:
+        return None
+    fig = go.Figure()
+    fig.add_trace(go.Scatter(
+        x=roll_df.index, y=roll_df["volatility"], mode="lines", name="변동성(연%)",
+        line=dict(color=COLORS["warning"], width=1.8),
+        hovertemplate="%{x|%Y-%m-%d}<br>변동성 %{y:.1f}%<extra></extra>",
+    ))
+    fig.add_trace(go.Scatter(
+        x=roll_df.index, y=roll_df["sharpe"], mode="lines", name="샤프",
+        line=dict(color=DARK_QUALITATIVE[2], width=1.8), yaxis="y2",
+        hovertemplate="%{x|%Y-%m-%d}<br>샤프 %{y:.2f}<extra></extra>",
+    ))
+    return _apply_base(
+        fig,
+        yaxis=dict(title="변동성 (연%)", gridcolor=SURFACE["overlay"]),
+        yaxis2=dict(title="샤프", overlaying="y", side="right",
+                    gridcolor="rgba(0,0,0,0)"),
+        xaxis=dict(gridcolor=SURFACE["overlay"]),
+        legend=dict(orientation="h", y=1.12, x=0, bgcolor="rgba(0,0,0,0)",
+                    font=dict(color=TEXT["secondary"])),
+        margin=dict(t=40, b=20, l=20, r=20),
+    )
+
+
+@uses_skill("viz/chart-style", "analysis/income-analysis")
+def dividend_monthly_chart(by_month: pd.DataFrame) -> go.Figure | None:
+    """월별 배당 수령액(KRW) 막대."""
+    if by_month is None or by_month.empty:
+        return None
+    fig = go.Figure(go.Bar(
+        x=by_month["month"], y=by_month["amount_krw"],
+        marker_color=COLORS.get("warning", "#F59E0B"),
+        text=[format_currency_compact(v) for v in by_month["amount_krw"]],
+        textposition="outside", textfont=dict(color=TEXT["primary"]),
+        cliponaxis=False,
+        hovertemplate="%{x}<br>%{y:,.0f}원<extra></extra>",
+    ))
+    return _apply_base(
+        fig,
+        yaxis=dict(title="배당 (원)", gridcolor=SURFACE["overlay"]),
+        xaxis=dict(title="", gridcolor=SURFACE["overlay"]),
+        showlegend=False, margin=dict(t=30, b=20, l=20, r=20),
+    )
+
+
+@uses_skill("viz/chart-style", "analysis/income-analysis")
+def dividend_by_ticker_chart(by_ticker: pd.DataFrame) -> go.Figure | None:
+    """종목별 배당 기여 수평 막대."""
+    if by_ticker is None or by_ticker.empty:
+        return None
+    work = by_ticker.sort_values("amount_krw", ascending=True)
+    fig = go.Figure(go.Bar(
+        x=work["amount_krw"], y=work["name"], orientation="h",
+        marker_color=DARK_QUALITATIVE[3],
+        text=[format_currency_compact(v) for v in work["amount_krw"]],
+        textposition="outside", textfont=dict(color=TEXT["primary"]),
+        cliponaxis=False,
+        hovertemplate="<b>%{y}</b><br>%{x:,.0f}원<extra></extra>",
+    ))
+    return _apply_base(
+        fig,
+        xaxis=dict(title="배당 (원)", gridcolor=SURFACE["overlay"]),
+        yaxis=dict(title=""),
+        showlegend=False, margin=dict(t=20, b=20, l=20, r=80),
+    )
+
+
+@uses_skill("viz/chart-style", "analysis/turnover-holding")
+def realized_pl_timeline(realized: pd.DataFrame) -> go.Figure | None:
+    """청산 시점별 실현손익 막대 + 누적 실현손익 라인."""
+    if realized is None or realized.empty:
+        return None
+    work = realized.sort_values("sell_date").copy()
+    work["cum_pl"] = work["pl"].cumsum()
+    colors = [SEMANTIC["up"] if v >= 0 else SEMANTIC["down"] for v in work["pl"]]
+    fig = go.Figure()
+    fig.add_trace(go.Bar(
+        x=pd.to_datetime(work["sell_date"]), y=work["pl"],
+        marker_color=colors, name="건별 실현손익",
+        customdata=work[["name", "pl_pct"]].values,
+        hovertemplate="%{x|%Y-%m-%d}<br><b>%{customdata[0]}</b><br>"
+                      "손익 %{y:,.0f}원 (%{customdata[1]:+.1f}%)<extra></extra>",
+    ))
+    fig.add_trace(go.Scatter(
+        x=pd.to_datetime(work["sell_date"]), y=work["cum_pl"], mode="lines+markers",
+        line=dict(color=DARK_QUALITATIVE[1], width=2), name="누적 실현손익",
+        hovertemplate="%{x|%Y-%m-%d}<br>누적 %{y:,.0f}원<extra></extra>",
+    ))
+    fig.add_hline(y=0, line_color=SURFACE["overlay"], line_width=1)
+    return _apply_base(
+        fig,
+        yaxis=dict(title="실현손익 (원)", gridcolor=SURFACE["overlay"]),
+        xaxis=dict(gridcolor=SURFACE["overlay"]),
+        legend=dict(orientation="h", y=1.12, x=0, bgcolor="rgba(0,0,0,0)",
+                    font=dict(color=TEXT["secondary"])),
+        margin=dict(t=40, b=20, l=20, r=20),
+    )
+
+
+@uses_skill("viz/chart-style", "analysis/turnover-holding")
+def win_loss_donut(stats: dict) -> go.Figure | None:
+    """승/패 비율 도넛 (중앙 승률 표기)."""
+    if not stats or stats.get("trade_count", 0) == 0:
+        return None
+    fig = go.Figure(go.Pie(
+        values=[stats["win_count"], stats["loss_count"]],
+        labels=["수익 청산", "손실 청산"], hole=0.6,
+        marker=dict(colors=[SEMANTIC["up"], SEMANTIC["down"]],
+                    line=dict(color=SURFACE["base"], width=2)),
+        textinfo="label+value", textfont=dict(color="#0E1117", size=12),
+        hovertemplate="%{label}: %{value}건 (%{percent})<extra></extra>",
+    ))
+    fig.add_annotation(
+        text=f"<b>{stats['win_rate']:.0f}%</b><br>"
+             f"<span style='font-size:11px;color:{TEXT['secondary']}'>승률</span>",
+        x=0.5, y=0.5, showarrow=False,
+        font=dict(size=22, color=TEXT["primary"]),
+    )
+    return _apply_base(fig, showlegend=False, margin=dict(t=10, b=10, l=10, r=10))
+
+
+@uses_skill("viz/chart-style", "analysis/turnover-holding")
+def holding_period_hist(realized: pd.DataFrame) -> go.Figure | None:
+    """보유기간(일) 히스토그램."""
+    if realized is None or realized.empty:
+        return None
+    fig = px.histogram(
+        realized, x="holding_days", nbins=12,
+        color_discrete_sequence=[DARK_QUALITATIVE[4]],
+    )
+    fig.update_traces(
+        marker=dict(line=dict(color=SURFACE["base"], width=1)),
+        hovertemplate="%{x}일 구간: %{y}건<extra></extra>",
+    )
+    return _apply_base(
+        fig,
+        xaxis=dict(title="보유기간 (일)", gridcolor=SURFACE["overlay"]),
+        yaxis=dict(title="청산 건수", gridcolor=SURFACE["overlay"]),
+        showlegend=False, margin=dict(t=20, b=20, l=20, r=20),
+    )
+
+
 @uses_skill(
     "viz/chart-selection",
     context_fn=lambda chart_id, df: f"select_chart({chart_id})",

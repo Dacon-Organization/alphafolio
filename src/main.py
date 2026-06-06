@@ -39,6 +39,7 @@ ROOT = Path(__file__).resolve().parent.parent
 DATA_DIR = ROOT / "data"
 
 SAMPLE_OPTIONS = {
+    "🎬 [데모] 풀 시나리오 — 시계열+배당+매매일지": "__demo__",
     "🎯 [기본] 한국+미국 풀 포트폴리오": "sample_full.csv",
     "🎯 [간소] 한국 보유 현황만": "sample_kr_basic.csv",
     "🎯 [거래중심] 매매 내역만": "sample_trades.csv",
@@ -121,10 +122,17 @@ def _idle_landing() -> None:
             "샘플 선택",
             options=["선택..."] + list(SAMPLE_OPTIONS.keys()),
         )
+        if choice == "🎬 [데모] 풀 시나리오 — 시계열+배당+매매일지":
+            st.caption(
+                "보유현황 + 6개월 일별 시계열 + 배당 + 매매일지를 한 번에 적재합니다. "
+                "성과분석·리스크·매매일지·리포트의 **시간축 분석**이 모두 활성화됩니다."
+            )
         if choice != "선택..." and st.button(
             "🎯 샘플 불러오기", use_container_width=True, type="primary"
         ):
-            sample_path = DATA_DIR / SAMPLE_OPTIONS[choice]
+            target = SAMPLE_OPTIONS[choice]
+            is_demo = target == "__demo__"
+            sample_path = DATA_DIR / ("sample_full.csv" if is_demo else target)
             if sample_path.exists():
                 with st.status("샘플 데이터 로드 중…", expanded=False) as s:
                     s.update(label="📄 파일 읽는 중")
@@ -134,7 +142,16 @@ def _idle_landing() -> None:
                     st.session_state.df = df_cached
                     st.session_state.filename = sample_path.name
                     st.session_state.parse_meta = meta_cached
-                    s.update(label="✅ 완료", state="complete")
+                    if is_demo:
+                        s.update(label="📈 시계열·배당·매매일지 적재 중")
+                        from src.pipeline.demo_seed import load_full_demo
+                        info = load_full_demo()
+                        s.update(
+                            label=f"✅ 데모 시나리오 로드 완료 (매매일지 {info['journal_count']}건)",
+                            state="complete",
+                        )
+                    else:
+                        s.update(label="✅ 완료", state="complete")
                 st.rerun()
             else:
                 st.error(f"샘플 파일을 찾을 수 없습니다: {sample_path.name}")

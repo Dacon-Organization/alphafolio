@@ -14,7 +14,12 @@ import streamlit as st
 
 from src.components.sidebar import apply_filters, render_sidebar
 from src.pipeline.analyzer import analyze_basic
-from src.pipeline.visualizer import select_chart
+from src.pipeline.visualizer import (
+    benchmark_compare_chart,
+    equity_curve_chart,
+    rolling_metrics_chart,
+    select_chart,
+)
 from src.utils.formatting import format_currency
 from src.utils.theme import inject_global_css
 
@@ -79,6 +84,92 @@ def _return_kpi_cards(df: pd.DataFrame) -> None:
     )
 
 
+def _render_timeseries_section() -> bool:
+    """시계열 데이터(데모 풀 시나리오)가 있을 때 시간축 분석 렌더.
+
+    자산곡선+낙폭, 벤치마크 비교, 요약지표, 롤링 변동성·샤프.
+    데이터 없으면 False 반환(섹션 미표시).
+    """
+    prices = st.session_state.get("prices_long")
+    holdings = st.session_state.get("df")
+    if prices is None or holdings is None:
+        return False
+
+    from src.pipeline import timeseries as ts
+
+    equity = ts.portfolio_equity_curve(prices, holdings)
+    if equity.empty:
+        return False
+
+    st.subheader("⏱️ 시간축 성과 (6개월 일별)")
+    metrics = ts.equity_metrics(equity)
+    if metrics:
+        c1, c2, c3, c4 = st.columns(4)
+        c1.metric("기간 총수익률", f"{metrics['total_return_pct']:+.1f}%")
+        c2.metric("연환산 변동성", f"{metrics['volatility_pct']:.1f}%")
+        c3.metric("샤프 지수", f"{metrics['sharpe']:.2f}")
+        c4.metric("최대 낙폭 (MDD)", f"{metrics['mdd_pct']:.1f}%")
+
+    dd = ts.drawdown_series(equity)
+    fig = equity_curve_chart(equity, dd)
+    if fig:
+        st.plotly_chart(fig, use_container_width=True, config={"displayModeBar": False})
+        st.caption(
+            "* 보유 수량 × 일별 종가 합산(USD 자산은 고정환율 환산). "
+            "낙폭 = (현재 평가금액 / 누적 최고점 − 1)."
+        )
+
+    compare = ts.benchmark_compare(prices, holdings)
+    if not compare.empty and len(compare.columns) > 1:
+        st.markdown("##### 📊 벤치마크 대비 (시작=100)")
+        fig = benchmark_compare_chart(compare)
+        if fig:
+            st.plotly_chart(fig, use_container_width=True, config={"displayModeBar": False})
+        # 초과수익 한 줄 요약
+        port_final = compare["포트폴리오"].iloc[-1]
+        for col in compare.columns:
+            if col != "포트폴리오":
+                diff = port_final - compare[col].iloc[-1]
+                tone = "🔴 초과" if diff >= 0 else "🔵 미달"
+                st.caption(f"{tone} {col} 대비 {diff:+.1f}p")
+
+    roll = ts.rolling_metrics(equity, window=20)
+    if not roll.empty:
+        with st.expander("📈 롤링 변동성·샤프 (20일 이동)", expanded=False):
+            fig = rolling_metrics_chart(roll)
+            if fig:
+                st.plotly_chart(fig, use_container_width=True, config={"displayModeBar": False})
+
+    # ─── 배당·인컴 ───────────────────────────────────────────────
+    dividends = st.session_state.get("dividends")
+    if dividends is not None and not dividends.empty:
+        summary = ts.dividend_summary(dividends, float(equity.iloc[-1]))
+        if summary:
+            st.markdown("##### 💰 배당·인컴")
+            d1, d2, d3 = st.columns(3)
+            d1.metric("수령 배당 (6개월)", format_currency(summary["total_krw"]))
+            d2.metric("연환산 배당", format_currency(summary["annualized_krw"]))
+            d3.metric("배당수익률", f"{summary.get('yield_pct', 0):.2f}%")
+            from src.pipeline.visualizer import (
+                dividend_by_ticker_chart,
+                dividend_monthly_chart,
+            )
+            cda, cdb = st.columns(2)
+            with cda:
+                st.caption("월별 배당 수령액")
+                fig = dividend_monthly_chart(summary["by_month"])
+                if fig:
+                    st.plotly_chart(fig, use_container_width=True, config={"displayModeBar": False})
+            with cdb:
+                st.caption("종목별 배당 기여")
+                fig = dividend_by_ticker_chart(summary["by_ticker"])
+                if fig:
+                    st.plotly_chart(fig, use_container_width=True, config={"displayModeBar": False})
+
+    st.divider()
+    return True
+
+
 def main() -> None:
     actions = render_sidebar(show_filters=True)
 
@@ -111,6 +202,9 @@ def main() -> None:
 
     st.title("📈 성과분석")
     st.caption("종목별, 섹터별 수익률을 분석하고 비교합니다.")
+
+    # ─── 0. 시간축 분석 (데모 풀 시나리오: 시계열 데이터 존재 시) ──────
+    _render_timeseries_section()
 
     # ─── 수익률 KPI 카드 ──────────────────────────────────────────
     _return_kpi_cards(df_filtered)

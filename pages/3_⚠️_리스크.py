@@ -19,9 +19,51 @@ from src.pipeline.analyzer import (
     cross_sectional_volatility,
     loss_exposure,
 )
-from src.pipeline.visualizer import select_chart
+from src.pipeline.visualizer import correlation_heatmap, select_chart
 from src.utils.formatting import format_currency
 from src.utils.theme import inject_global_css
+
+
+def _render_timeseries_risk(df_filtered: pd.DataFrame) -> bool:
+    """시계열 데이터 존재 시 고급 리스크 지표 렌더(상관·분산비율·MDD).
+
+    데이터 없으면 False 반환.
+    """
+    import numpy as np
+
+    prices = st.session_state.get("prices_long")
+    holdings = st.session_state.get("df")
+    if prices is None or holdings is None:
+        return False
+
+    from src.pipeline import timeseries as ts
+    from src.pipeline.analyzer import diversification_ratio
+
+    equity = ts.portfolio_equity_curve(prices, holdings)
+    corr = ts.returns_correlation(prices, holdings)
+    if equity.empty or corr.empty:
+        return False
+
+    st.subheader("고급 리스크 지표 (시계열 기반)")
+    metrics = ts.equity_metrics(equity)
+    # 분산비율 계산: 동일가중 근사 + 종목 변동성
+    wide = ts._prices_wide(prices)
+    held = [c for c in corr.columns]
+    m1, m2, m3, m4 = st.columns(4)
+    if metrics:
+        m1.metric("연환산 변동성", f"{metrics['volatility_pct']:.1f}%")
+        m2.metric("샤프 지수", f"{metrics['sharpe']:.2f}")
+        m3.metric("최대 낙폭 (MDD)", f"{metrics['mdd_pct']:.1f}%")
+    avg_corr = float(corr.values[~np.eye(len(corr), dtype=bool)].mean())
+    m4.metric("평균 종목 상관", f"{avg_corr:.2f}",
+              delta="낮을수록 분산 양호", delta_color="off")
+
+    st.caption("종목 간 일수익률 상관관계 — 1에 가까울수록 함께 움직임(분산 효과 ↓)")
+    fig = correlation_heatmap(corr)
+    if fig:
+        st.plotly_chart(fig, use_container_width=True, config={"displayModeBar": False})
+    st.divider()
+    return True
 
 st.set_page_config(
     page_title="AlphaFolio — 리스크",
@@ -231,20 +273,13 @@ def main() -> None:
                 st.dataframe(losers, use_container_width=True)
             st.divider()
 
-    # ─── 5. 시계열 기반 고급 지표 (full_mode 전용) ───────────────
-    if mode == "full_mode":
-        st.subheader("고급 리스크 지표")
-        st.info(
-            "📊 시계열 기반 샤프/MDD/베타 지표는 데이터 시계열 컬럼이 감지되면 활성화됩니다. "
-            "(현재 단순 스냅샷 분석으로 동작 중)"
-        )
-        st.divider()
-    elif mode != "trade_history_mode":
+    # ─── 5. 시계열 기반 고급 리스크 지표 (시계열 데이터 존재 시) ───────
+    if not _render_timeseries_risk(df_filtered):
         with st.expander("ℹ️ 더 정밀한 리스크 분석을 보고 싶다면", expanded=False):
             st.markdown(
-                "- **샤프 비율 / 최대 낙폭(MDD) / 베타** 등 시계열 지표는 "
+                "- **샤프 비율 / 최대 낙폭(MDD) / 종목 상관관계 / 분산비율** 등 시계열 지표는 "
                 "**일별 종가 데이터**가 포함된 데이터 업로드 시 자동 활성화됩니다.\n"
-                "- 거래 내역(trade_date, trade_type)이 있다면 **회전율·평균 보유일** 분석도 함께 제공됩니다."
+                "- 🏠 홈 → 샘플 → **🎬 데모 풀 시나리오**를 불러오면 즉시 체험할 수 있습니다."
             )
 
     _disclaimer()
