@@ -1,0 +1,13 @@
+# AlphaFolio 멀티자산 PoC 샘플 — 암호화폐(Upbit KRW)
+# 'Skills.md 문서만 추가하면 확장' 실증용. 엔진(비중·수익률·HHI)은 자산 불문 동작.
+# market=CRYPTO → Upbit 무료 공개 API 로 current_price 라이브 주입(키 불필요).
+#   네트워크 불가 시 아래 current_price(데모 스냅샷)로 폴백. (skills/analysis/asset-classes.md)
+# avg_price 는 현재 시세 근처로 설정 — 라이브/오프라인 모두 합리적 혼합 수익률.
+# 생성: 20260607
+ticker,name,market,sector,currency,quantity,avg_price,current_price
+BTC,비트코인,CRYPTO,Layer1,KRW,0.15,88000000,95000000
+ETH,이더리움,CRYPTO,Layer1,KRW,12,2700000,2500000
+SOL,솔라나,CRYPTO,Layer1,KRW,300,88000,99000
+XRP,리플,CRYPTO,결제,KRW,15000,1500,1720
+DOGE,도지코인,CRYPTO,밈,KRW,50000,155,130
+ADA,에이다,CRYPTO,Layer1,KRW,8000,280,246

@@ -47,6 +47,8 @@ SAMPLE_OPTIONS = {
     "🛡️ [보수형] 대형주·배당·시장ETF": "sample_conservative.csv",
     "⚖️ [균형형] KR/US 분산·섹터 다양": "sample_balanced.csv",
     "🚀 [공격형] 성장주·테크·집중": "sample_aggressive.csv",
+    # 멀티자산 PoC: '문서/데이터만 추가하면 확장' 실증 — 엔진 변경 없이 코인 분석
+    "🪙 [멀티자산] 암호화폐 포트폴리오": "sample_crypto.csv",
 }
 
 st.set_page_config(

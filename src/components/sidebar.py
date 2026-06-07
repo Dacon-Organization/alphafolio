@@ -14,6 +14,7 @@ import pandas as pd
 import streamlit as st
 
 from src.components.preset_indicator import render_preset_card
+from src.utils.colors import active_theme, get_palette
 
 ROOT = Path(__file__).resolve().parent.parent.parent  # 프로젝트 루트 (참조용)
 
@@ -127,18 +128,21 @@ def render_sidebar(*, show_filters: bool = False, home_mode: bool = False) -> di
             else:
                 achievement = 100.0 if current_ret >= 0 else 0.0
 
-            ach_color = "#22C55E" if achievement >= 100 else (
-                "#F59E0B" if achievement >= 50 else "#EF4444"
+            # 테마-인지 색상 (라이트/다크 동기화)
+            _pal = get_palette()
+            _sev, _txt, _sem = _pal["severity"], _pal["text"], _pal["semantic"]
+            ach_color = _sev["success"] if achievement >= 100 else (
+                _sev["warning"] if achievement >= 50 else _sev["danger"]
             )
             st.markdown(
                 f"""<div style="margin:6px 0">
-                <div style="display:flex;justify-content:space-between;font-size:0.8rem;color:#9CA3AF">
+                <div style="display:flex;justify-content:space-between;font-size:0.8rem;color:{_txt['secondary']}">
                   <span>달성률</span><span style="color:{ach_color}">{achievement:.0f}%</span>
                 </div>
-                <div style="background:rgba(255,255,255,0.1);border-radius:4px;height:8px;margin-top:4px">
+                <div style="background:{_sem['neutral_bg']};border-radius:4px;height:8px;margin-top:4px">
                   <div style="width:{achievement}%;background:{ach_color};border-radius:4px;height:8px"></div>
                 </div>
-                <div style="font-size:0.78rem;color:#9CA3AF;margin-top:3px">
+                <div style="font-size:0.78rem;color:{_txt['secondary']};margin-top:3px">
                   현재 {current_ret:+.1f}% / 목표 {target_ret:+.1f}%
                 </div>
                 </div>""",
@@ -193,5 +197,14 @@ def render_sidebar(*, show_filters: bool = False, home_mode: bool = False) -> di
                 for _k in ("filter_markets", "filter_sectors", "filter_return_range"):
                     st.session_state.pop(_k, None)
                 st.rerun()
+
+        # ── 5. 테마 안내 (모든 페이지 공통, 하단 고정) ─────────────
+        st.divider()
+        _is_light = active_theme() == "light"
+        st.caption(
+            f"{'☀️ 라이트' if _is_light else '🌙 다크'} 모드 · "
+            "전환: 우측 상단 **⋮ 메뉴 → System / Light / Dark**"
+        )
+        st.caption("전환 후 차트는 다음 클릭(rerun) 시 색이 맞춰집니다.")
 
     return actions

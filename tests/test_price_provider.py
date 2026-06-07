@@ -77,6 +77,51 @@ class TestUnitFallback:
         price_provider.get_current_price("005930", market="KR")
         assert kr_called == ["005930"] and us_called == []
 
+    def test_routes_crypto_to_crypto_fetcher(self, monkeypatch):
+        """market='CRYPTO' 는 crypto fetcher(Upbit) 로 라우팅."""
+        monkeypatch.setattr(price_provider, "_fetch_crypto_price",
+                            lambda t: 94000000.0)
+        assert price_provider.get_current_price(
+            "BTC", market="CRYPTO"
+        ) == 94000000.0
+
+
+class TestCryptoUpbit:
+    """_fetch_crypto_price — Upbit 응답 파싱 (requests monkeypatch, 네트워크 0)."""
+
+    class _Resp:
+        def __init__(self, status, payload):
+            self.status_code = status
+            self._payload = payload
+
+        def json(self):
+            return self._payload
+
+    def test_parses_trade_price(self, monkeypatch):
+        captured = {}
+
+        def fake_get(url, params=None, timeout=None):
+            captured["params"] = params
+            return self._Resp(200, [{"market": "KRW-BTC", "trade_price": 94325000.0}])
+
+        import requests
+        monkeypatch.setattr(requests, "get", fake_get)
+        price = price_provider._fetch_crypto_price("BTC")
+        assert price == 94325000.0
+        assert captured["params"]["markets"] == "KRW-BTC"  # KRW- 접두 자동 부여
+
+    def test_non_200_returns_none(self, monkeypatch):
+        import requests
+        monkeypatch.setattr(requests, "get",
+                            lambda *a, **k: self._Resp(429, {}))
+        assert price_provider._fetch_crypto_price("ETH") is None
+
+    def test_empty_payload_returns_none(self, monkeypatch):
+        import requests
+        monkeypatch.setattr(requests, "get",
+                            lambda *a, **k: self._Resp(200, []))
+        assert price_provider._fetch_crypto_price("XRP") is None
+
 
 class TestOhlcvCacheSharing:
     """Spec-3 보강 — get_ohlcv 캐시가 5분 TTL 로 공유되는지 확인."""

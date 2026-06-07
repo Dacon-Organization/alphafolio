@@ -1,11 +1,22 @@
-"""디자인 토큰 — 단일 진실 공급원.
+"""디자인 토큰 — 단일 진실 공급원 (라이트/다크 동적).
 
 스펙: docs/DESIGN.md
-- 한국 관습: 상승=빨강, 하락=파랑
-- 다크 모드 표면 3단계
+- 한국 관습: 상승=빨강, 하락=파랑 (양 테마 공통 유지)
+- 다크/라이트 표면 3단계
 - 차트 정성/정량 팔레트 분리
+
+테마 전환 (2026-06-07):
+- Streamlit 1.58 네이티브 듀얼 테마(.streamlit/config.toml 의 [theme.light]/[theme.dark])로
+  본체·사이드바·위젯이 설정 메뉴에서 전환된다.
+- 커스텀 inline 컴포넌트·Plotly 차트는 get_palette() (st.context.theme.type 기반)로
+  현재 테마에 맞는 토큰을 런타임에 가져와 동기화한다.
+- 모듈 최상위 SURFACE/TEXT/... 상수는 다크 기본값(하위 호환). 동적 코드는 get_palette() 사용.
 """
 from __future__ import annotations
+
+# ════════════════════════════════════════════════════════════════
+# DARK 팔레트 (기본)
+# ════════════════════════════════════════════════════════════════
 
 # ─── 표면 (Surface) — 다크 모드 3단계 ───────────────────────────
 SURFACE = {
@@ -83,3 +94,128 @@ COLORS = {
     "down": SEMANTIC["down"],
     "down_bg": SEMANTIC["down_bg"],
 }
+
+
+# ════════════════════════════════════════════════════════════════
+# LIGHT 팔레트 — 흰 배경에서 WCAG 대비 확보, 한국 관습 색 유지
+# ════════════════════════════════════════════════════════════════
+
+LIGHT_SURFACE = {
+    "base": "#FFFFFF",       # 페이지 배경
+    "elevated": "#F6F8FA",   # 카드, KPI
+    "overlay": "#EAEEF2",    # 호버, 모달, 그리드선
+    "inset": "#EEF1F4",      # 입력창, 코드
+}
+
+LIGHT_TEXT = {
+    "primary": "#1F2328",
+    "secondary": "#57606A",
+    "tertiary": "#8B949E",
+}
+
+LIGHT_SEMANTIC = {
+    "up": "#E5484D",         # 상승/수익 — 흰 배경용으로 살짝 진한 빨강
+    "up_bg": "rgba(229,72,77,0.10)",
+    "down": "#2563EB",       # 하락/손실 — 진한 파랑
+    "down_bg": "rgba(37,99,235,0.10)",
+    "neutral": "#57606A",
+    "neutral_bg": "rgba(87,96,106,0.10)",
+}
+
+LIGHT_SEVERITY = {
+    "danger": "#CF222E",
+    "danger_bg": "rgba(207,34,46,0.10)",
+    "warning": "#BF8700",
+    "warning_bg": "rgba(191,135,0,0.10)",
+    "info": "#2563EB",
+    "info_bg": "rgba(37,99,235,0.10)",
+    "success": "#1A7F37",
+    "success_bg": "rgba(26,127,55,0.10)",
+}
+
+# 흰 배경 친화 — 채도 높은 600번대 톤
+LIGHT_QUALITATIVE = [
+    "#2563EB",  # blue-600
+    "#059669",  # emerald-600
+    "#D97706",  # amber-600
+    "#DC2626",  # red-600
+    "#7C3AED",  # violet-600
+    "#0891B2",  # cyan-600
+    "#EA580C",  # orange-600
+    "#DB2777",  # pink-600
+    "#65A30D",  # lime-600
+    "#CA8A04",  # yellow-600
+]
+
+LIGHT_DIVERGING_KR = [
+    [0.0, "#2563EB"],   # 음수 = 파랑
+    [0.5, "#94A3B8"],   # 0 = 중립
+    [1.0, "#E5484D"],   # 양수 = 빨강
+]
+
+LIGHT_COLORS = {
+    "primary": "#2563EB",
+    "success": LIGHT_SEMANTIC["up"],
+    "danger": LIGHT_SEMANTIC["down"],
+    "warning": LIGHT_SEVERITY["warning"],
+    "neutral": LIGHT_SEMANTIC["neutral"],
+    "bg": LIGHT_SURFACE["base"],
+    "bg_secondary": LIGHT_SURFACE["elevated"],
+    "text": LIGHT_TEXT["primary"],
+    "up": LIGHT_SEMANTIC["up"],
+    "up_bg": LIGHT_SEMANTIC["up_bg"],
+    "down": LIGHT_SEMANTIC["down"],
+    "down_bg": LIGHT_SEMANTIC["down_bg"],
+}
+
+
+# ════════════════════════════════════════════════════════════════
+# 팔레트 패키지 + 런타임 선택
+# ════════════════════════════════════════════════════════════════
+
+_PALETTES: dict[str, dict] = {
+    "dark": {
+        "surface": SURFACE,
+        "text": TEXT,
+        "semantic": SEMANTIC,
+        "severity": SEVERITY,
+        "qualitative": DARK_QUALITATIVE,
+        "diverging": DIVERGING_KR,
+        "colors": COLORS,
+    },
+    "light": {
+        "surface": LIGHT_SURFACE,
+        "text": LIGHT_TEXT,
+        "semantic": LIGHT_SEMANTIC,
+        "severity": LIGHT_SEVERITY,
+        "qualitative": LIGHT_QUALITATIVE,
+        "diverging": LIGHT_DIVERGING_KR,
+        "colors": LIGHT_COLORS,
+    },
+}
+
+
+def active_theme() -> str:
+    """현재 활성 테마("light"|"dark"). 기본값 dark.
+
+    Streamlit 1.46+ 의 st.context.theme.type 를 읽는다. 컨텍스트가 없거나
+    (스크립트 외부 호출 등) 예외 시 다크로 폴백한다.
+    """
+    try:
+        import streamlit as st
+
+        ctx = getattr(st, "context", None)
+        theme = getattr(ctx, "theme", None) if ctx is not None else None
+        if theme is not None and getattr(theme, "type", None) == "light":
+            return "light"
+    except Exception:
+        pass
+    return "dark"
+
+
+def get_palette() -> dict:
+    """현재 테마의 토큰 묶음을 반환.
+
+    keys: surface, text, semantic, severity, qualitative, diverging, colors
+    """
+    return _PALETTES[active_theme()]

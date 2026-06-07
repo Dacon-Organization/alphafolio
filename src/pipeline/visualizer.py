@@ -19,37 +19,95 @@ import plotly.express as px
 import plotly.graph_objects as go
 
 from src.pipeline.skills_trace import uses_skill
-from src.utils.colors import (
-    COLORS,
-    DARK_QUALITATIVE,
-    DIVERGING_KR,
-    SEMANTIC,
-    SURFACE,
-    TEXT,
-)
+from src.utils.colors import get_palette
 from src.utils.formatting import format_currency_compact
 
-# ── 공통 레이아웃 헬퍼 ───────────────────────────────────────────
-_BASE_LAYOUT = dict(
-    paper_bgcolor=SURFACE["base"],
-    plot_bgcolor=SURFACE["base"],
-    font=dict(
-        color=TEXT["primary"],
-        family="'Pretendard Variable', Pretendard, system-ui, sans-serif",
-        size=12,
-    ),
-    margin=dict(t=20, b=20, l=20, r=20),
-    transition=dict(duration=250, easing="cubic-out"),
-    hoverlabel=dict(
-        bgcolor=SURFACE["overlay"],
-        bordercolor=SURFACE["overlay"],
-        font=dict(color=TEXT["primary"], size=12),
-    ),
-)
+
+# ── 테마 토큰 런타임 언패킹 ──────────────────────────────────────
+# 각 차트 함수 진입부에서 호출해 라이트/다크(st.context.theme.type)에 즉시 반응한다.
+def _tok():
+    p = get_palette()
+    return (
+        p["surface"], p["text"], p["semantic"],
+        p["qualitative"], p["diverging"], p["colors"],
+    )
+
+
+# ── 테마 토큰 프록시 ─────────────────────────────────────────────
+# 모듈 레벨 SURFACE/TEXT/... 를 프록시로 두면 차트 함수 본문(SURFACE["base"] 등)을
+# 한 줄도 고치지 않고 호출 시점의 팔레트로 해석된다 → 라이트/다크 즉시 전환.
+class _ThemeDict:
+    """get_palette()[key] 딕셔너리에 런타임 위임."""
+
+    __slots__ = ("_key",)
+
+    def __init__(self, key: str) -> None:
+        self._key = key
+
+    def __getitem__(self, k):
+        return get_palette()[self._key][k]
+
+    def get(self, k, default=None):
+        return get_palette()[self._key].get(k, default)
+
+
+class _ThemeList(list):
+    """get_palette()[key] 리스트에 런타임 위임.
+
+    list 를 상속해 Plotly 의 isinstance(list) 검증·list() 변환을 모두 통과시키되,
+    내용은 매 접근마다 현재 팔레트로 갱신한다.
+    """
+
+    __slots__ = ("_key",)
+
+    def __init__(self, key: str) -> None:
+        self._key = key
+        super().__init__()
+
+    def _live(self):
+        return get_palette()[self._key]
+
+    def __getitem__(self, i):
+        return self._live()[i]
+
+    def __len__(self):
+        return len(self._live())
+
+    def __iter__(self):
+        return iter(self._live())
+
+
+SURFACE = _ThemeDict("surface")
+TEXT = _ThemeDict("text")
+SEMANTIC = _ThemeDict("semantic")
+COLORS = _ThemeDict("colors")
+DARK_QUALITATIVE = _ThemeList("qualitative")
+DIVERGING_KR = _ThemeList("diverging")
+
+
+# ── 공통 레이아웃 헬퍼 (테마별 런타임 생성) ─────────────────────────
+def _base_layout() -> dict:
+    surface, text, *_ = _tok()
+    return dict(
+        paper_bgcolor=surface["base"],
+        plot_bgcolor=surface["base"],
+        font=dict(
+            color=text["primary"],
+            family="'Pretendard Variable', Pretendard, system-ui, sans-serif",
+            size=12,
+        ),
+        margin=dict(t=20, b=20, l=20, r=20),
+        transition=dict(duration=250, easing="cubic-out"),
+        hoverlabel=dict(
+            bgcolor=surface["overlay"],
+            bordercolor=surface["overlay"],
+            font=dict(color=text["primary"], size=12),
+        ),
+    )
 
 
 def _apply_base(fig: go.Figure, **overrides) -> go.Figure:
-    layout = {**_BASE_LAYOUT, **overrides}
+    layout = {**_base_layout(), **overrides}
     fig.update_layout(**layout)
     return fig
 

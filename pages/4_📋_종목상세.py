@@ -225,6 +225,17 @@ def main() -> None:
         st.caption("종목 정보가 없습니다.")
         return
 
+    _render_detail_section(work)
+
+
+@st.fragment
+def _render_detail_section(work: pd.DataFrame) -> None:
+    """종목 선택 + 상세 패널 — 부분 리런 격리.
+
+    @st.fragment: 종목 selectbox 변경 시 이 섹션만 다시 그린다. 상세 패널은
+    재무·공시·캔들을 네트워크로 조회하므로, 페이지 전체(테이블·요약 재계산)를
+    리런하지 않아 종목 전환 체감 속도가 크게 개선된다.
+    """
     # 표시명: "종목명 (티커)" 형식
     options = work.apply(
         lambda r: f"{r.get('name', '')} ({r.get('ticker', '')})", axis=1

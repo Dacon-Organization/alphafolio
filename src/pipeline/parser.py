@@ -228,7 +228,12 @@ def _normalize_numbers(df: pd.DataFrame) -> pd.DataFrame:
             s = s.str.replace(r"[₩$€¥]", "", regex=True).str.strip()
         out[col] = pd.to_numeric(s, errors="coerce")
     if "quantity" in out.columns:
-        out["quantity"] = out["quantity"].astype("Int64")
+        # 멀티자산: 코인 등은 소수 수량(0.15 BTC)이 정상. 모두 정수일 때만 Int64,
+        # 소수가 섞이면 Float64 로 보존한다(정수 캐스팅 강제 시 TypeError 방지).
+        q = out["quantity"]
+        nonnull = q.dropna()
+        is_whole = bool((nonnull == nonnull.round()).all()) if len(nonnull) else True
+        out["quantity"] = q.astype("Int64") if is_whole else q.astype("Float64")
     return out
 
 

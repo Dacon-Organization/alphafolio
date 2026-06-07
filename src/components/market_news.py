@@ -48,8 +48,12 @@ def _naver_finance_url(ticker: str) -> str:
     return f"https://finance.naver.com/item/news.naver?code={str(ticker).zfill(6)}"
 
 
+@st.fragment
 def render_news_widget(df) -> None:
     """보유 종목 뉴스 위젯 렌더.
+
+    @st.fragment: 내부 종목 선택(selectbox) 변경 시 이 위젯만 부분 리런 →
+    홈 대시보드 전체(차트·KPI 재계산)를 다시 그리지 않아 클릭 반응성이 향상된다.
 
     Args:
         df: 분석 완료된 DataFrame (ticker, name, market 컬럼 필요)

@@ -23,6 +23,7 @@
 | [income-analysis.md](income-analysis.md) | Dividend yield, return decomposition (price vs income), dividend calendar, tax impact on dividends. |
 | [turnover-holding.md](turnover-holding.md) | Turnover ratio, FIFO holding period, churning detection, fee impact estimation. Requires trade history. |
 | [fundamental-metrics.md](fundamental-metrics.md) | 펀더멘털 지표 계산 규칙: PER/PBR/ROE/부채비율/EPS 성장률. KR(DART)/US(yfinance) 재무제표 4분기 trailing 합산, 업종 평균 비교, ETF 예외 처리, extension points (EV/EBITDA, Forward PER). |
+| [asset-classes.md](asset-classes.md) | 멀티자산 확장 규칙: 엔진 불문 원칙, market 식별자(KR/US/CRYPTO/BOND), preset 시세 자산군, 자산군별 적용/제외 지표, 소수 수량·한국 색 관습, 새 자산군 추가 체크리스트. 코인 PoC(data/sample_crypto.csv) 근거. |
 
 ---
 

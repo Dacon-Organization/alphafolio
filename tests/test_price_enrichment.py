@@ -158,3 +158,45 @@ def test_missing_required_columns_passthrough(monkeypatch):
     out = enrich_with_live_prices(df)
     assert "current_price" not in out.columns
     assert "price_source" not in out.columns
+
+
+# ─── 멀티자산: 코인 실데이터(Upbit) 연동 ──────────────────────────
+
+def _crypto_holdings(*, with_current_price: bool = True) -> pd.DataFrame:
+    rows = [
+        {"ticker": "BTC", "name": "비트코인", "market": "CRYPTO",
+         "quantity": 0.15, "avg_price": 88000000.0},
+        {"ticker": "ETH", "name": "이더리움", "market": "CRYPTO",
+         "quantity": 12, "avg_price": 2700000.0},
+    ]
+    if with_current_price:
+        rows[0]["current_price"] = 95000000.0  # 데모 스냅샷
+        rows[1]["current_price"] = 2500000.0
+    return pd.DataFrame(rows)
+
+
+def test_crypto_live_via_upbit(monkeypatch):
+    """CRYPTO 는 Upbit 라이브 시세를 우선 사용(source='live')."""
+    prices = {"BTC": 94000000.0, "ETH": 2450000.0}
+    monkeypatch.setattr(
+        price_provider, "_fetch_crypto_price", lambda t: prices[t]
+    )
+    out = enrich_with_live_prices(_crypto_holdings())
+    assert list(out["price_source"]) == ["live", "live"]
+    assert list(out["current_price"]) == [94000000.0, 2450000.0]
+
+
+def test_crypto_preset_fallback_when_offline(monkeypatch):
+    """라이브 실패 시 입력 current_price 를 신뢰(source='preset')."""
+    monkeypatch.setattr(price_provider, "_fetch_crypto_price", lambda t: None)
+    out = enrich_with_live_prices(_crypto_holdings(with_current_price=True))
+    assert list(out["price_source"]) == ["preset", "preset"]
+    assert list(out["current_price"]) == [95000000.0, 2500000.0]
+
+
+def test_crypto_avg_fallback_when_no_preset(monkeypatch):
+    """라이브 실패 + current_price 부재면 avg_price 폴백(source='fallback')."""
+    monkeypatch.setattr(price_provider, "_fetch_crypto_price", lambda t: None)
+    out = enrich_with_live_prices(_crypto_holdings(with_current_price=False))
+    assert list(out["price_source"]) == ["fallback", "fallback"]
+    assert list(out["current_price"]) == [88000000.0, 2700000.0]  # = avg_price

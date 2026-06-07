@@ -124,8 +124,13 @@ def _render_kr_flow(ticker6: str, name: str) -> None:
     )
 
 
+@st.fragment
 def render_foreign_flow(df) -> None:
-    """외인·기관 수급 위젯 렌더."""
+    """외인·기관 수급 위젯 렌더.
+
+    @st.fragment: 내부 종목 선택 변경 시 이 위젯만 부분 리런(네이버 수급 재조회) →
+    홈 대시보드 전체 재계산을 피해 반응성을 높인다.
+    """
     if df is None or df.empty:
         return
     if "ticker" not in df.columns or "market" not in df.columns:

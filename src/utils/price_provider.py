@@ -57,6 +57,34 @@ def _fetch_us_price(ticker: str) -> Optional[float]:
     return float(price)
 
 
+def _fetch_crypto_price(ticker: str) -> Optional[float]:
+    """Upbit 공개 시세 API 로 KRW 마켓 현재가. (무료·API 키 불필요)
+
+    멀티자산 실데이터 연동(무료): https://api.upbit.com/v1/ticker?markets=KRW-BTC
+    의 trade_price. 미상장/네트워크 실패 시 None → 호출자가 preset/avg 로 폴백.
+    """
+    import requests  # 지연 import
+
+    sym = str(ticker).strip().upper()
+    if not sym:
+        return None
+    market_code = sym if sym.startswith("KRW-") else f"KRW-{sym}"
+    resp = requests.get(
+        "https://api.upbit.com/v1/ticker",
+        params={"markets": market_code},
+        timeout=4,
+    )
+    if resp.status_code != 200:
+        return None
+    data = resp.json()
+    if not isinstance(data, list) or not data:
+        return None
+    price = data[0].get("trade_price")
+    if price is None or not (isinstance(price, (int, float)) and price > 0):
+        return None
+    return float(price)
+
+
 def _fetch_kr_ohlcv(ticker: str, days: int) -> Optional[pd.DataFrame]:
     """pykrx 로 OHLCV days+여유 만큼 fetch → 표준 컬럼 DataFrame."""
     from pykrx import stock  # 지연 import
@@ -130,7 +158,7 @@ def get_current_price(
     - 캐시 miss: market 별 fetcher 호출 (~1~3초)
     - 실패 (네트워크/티커 미존재): fallback 반환 (없으면 None)
 
-    market 은 'KR' 또는 'US' 만 인식. 그 외는 fallback 반환.
+    market 은 'KR'·'US'·'CRYPTO' 를 인식. 그 외는 fallback 반환.
     """
     if not ticker:
         return fallback
@@ -144,6 +172,8 @@ def get_current_price(
             price = _fetch_kr_price(ticker)
         elif market == "US":
             price = _fetch_us_price(ticker)
+        elif market == "CRYPTO":
+            price = _fetch_crypto_price(ticker)  # Upbit (무료·키 불필요)
         else:
             price = None
     except Exception:
