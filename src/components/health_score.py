@@ -11,6 +11,9 @@ import math
 import pandas as pd
 import streamlit as st
 
+from src.utils.colors import get_palette
+from src.utils.theme import flat_html
+
 
 def _calc_scores(df: pd.DataFrame, summary: dict) -> dict[str, float]:
     """5개 축 점수 계산 (0~100)."""
@@ -129,16 +132,19 @@ def render_health_score(df: pd.DataFrame, summary: dict) -> None:
     grade, grade_msg = _grade(total)
     color = _score_color(total)
 
+    pal = get_palette()
+    _txt, _surf, _sem = pal["text"], pal["surface"], pal["semantic"]
+
     col_radar, col_info = st.columns([3, 2])
 
     with col_radar:
-        # 레이더 차트
+        # 레이더 차트 — 테마 팔레트 (라이트/다크 동기화)
         fig = go.Figure()
         fig.add_trace(go.Scatterpolar(
             r=values + [values[0]],
             theta=labels + [labels[0]],
             fill="toself",
-            fillcolor=f"rgba(59,130,246,0.2)",
+            fillcolor="rgba(59,130,246,0.2)",
             line=dict(color="#3B82F6", width=2),
             name="포트폴리오",
         ))
@@ -146,7 +152,7 @@ def render_health_score(df: pd.DataFrame, summary: dict) -> None:
             r=[70] * (len(labels) + 1),
             theta=labels + [labels[0]],
             fill="none",
-            line=dict(color="rgba(255,255,255,0.15)", width=1, dash="dot"),
+            line=dict(color=_txt["tertiary"], width=1, dash="dot"),
             name="목표선 (70점)",
             showlegend=True,
         ))
@@ -155,17 +161,17 @@ def render_health_score(df: pd.DataFrame, summary: dict) -> None:
                 radialaxis=dict(
                     visible=True,
                     range=[0, 100],
-                    tickfont=dict(size=10, color="#9CA3AF"),
-                    gridcolor="rgba(255,255,255,0.1)",
+                    tickfont=dict(size=10, color=_txt["secondary"]),
+                    gridcolor=_surf["overlay"],
                 ),
                 angularaxis=dict(
-                    tickfont=dict(size=11, color="#E5E7EB"),
-                    gridcolor="rgba(255,255,255,0.1)",
+                    tickfont=dict(size=11, color=_txt["primary"]),
+                    gridcolor=_surf["overlay"],
                 ),
                 bgcolor="rgba(0,0,0,0)",
             ),
             paper_bgcolor="rgba(0,0,0,0)",
-            font=dict(color="#E5E7EB"),
+            font=dict(color=_txt["primary"]),
             legend=dict(orientation="h", yanchor="top", y=-0.05),
             margin=dict(l=20, r=20, t=30, b=30),
             height=300,
@@ -175,12 +181,12 @@ def render_health_score(df: pd.DataFrame, summary: dict) -> None:
     with col_info:
         # 종합 점수 대형 표시
         st.markdown(
-            f"""<div style="text-align:center;padding:20px 0">
+            flat_html(f"""<div style="text-align:center;padding:20px 0">
             <div style="font-size:3.5rem;font-weight:900;color:{color};line-height:1">{total:.0f}</div>
             <div style="font-size:1.2rem;color:{color};font-weight:700">점 / 100</div>
             <div style="font-size:2rem;font-weight:800;color:{color};margin-top:8px">{grade}</div>
-            <div style="font-size:0.85rem;color:#9CA3AF;margin-top:4px">{grade_msg}</div>
-            </div>""",
+            <div style="font-size:0.85rem;color:{_txt['secondary']};margin-top:4px">{grade_msg}</div>
+            </div>"""),
             unsafe_allow_html=True,
         )
 
@@ -191,13 +197,13 @@ def render_health_score(df: pd.DataFrame, summary: dict) -> None:
             clean_label = label.replace("\n", " ")
             c = _score_color(val)
             st.markdown(
-                f"""<div style="display:flex;align-items:center;gap:8px;margin-bottom:6px">
-                <span style="font-size:0.8rem;color:#9CA3AF;width:55px;flex-shrink:0">{clean_label}</span>
-                <div style="flex:1;background:rgba(255,255,255,0.1);border-radius:4px;height:8px">
+                flat_html(f"""<div style="display:flex;align-items:center;gap:8px;margin-bottom:6px">
+                <span style="font-size:0.8rem;color:{_txt['secondary']};width:55px;flex-shrink:0">{clean_label}</span>
+                <div style="flex:1;background:{_surf['overlay']};border-radius:4px;height:8px">
                   <div style="width:{val}%;background:{c};border-radius:4px;height:8px;transition:width 0.3s"></div>
                 </div>
                 <span style="font-size:0.8rem;color:{c};width:32px;text-align:right">{val:.0f}</span>
-                </div>""",
+                </div>"""),
                 unsafe_allow_html=True,
             )
 

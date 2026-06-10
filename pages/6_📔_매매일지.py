@@ -16,7 +16,8 @@ import pandas as pd
 import streamlit as st
 
 from src.components.sidebar import render_sidebar
-from src.utils.theme import inject_global_css
+from src.utils.colors import get_palette
+from src.utils.theme import flat_html, inject_global_css
 
 st.set_page_config(
     page_title="AlphaFolio — 매매일지",
@@ -95,10 +96,12 @@ def _render_stats(df: pd.DataFrame) -> None:
         reason_stat["평균 수익률(%)"] = reason_stat["평균 수익률(%)"].round(1)
 
         import plotly.graph_objects as go
+        pal = get_palette()
+        _sem, _txt, _surf = pal["semantic"], pal["text"], pal["surface"]
         fig = go.Figure(go.Bar(
             x=reason_stat["매매 근거"],
             y=reason_stat["평균 수익률(%)"],
-            marker_color=["#EF4444" if v >= 0 else "#3B82F6"
+            marker_color=[_sem["up"] if v >= 0 else _sem["down"]
                           for v in reason_stat["평균 수익률(%)"]],
             text=[f"{v:+.1f}%" for v in reason_stat["평균 수익률(%)"]],
             textposition="outside",
@@ -107,9 +110,9 @@ def _render_stats(df: pd.DataFrame) -> None:
             height=250,
             paper_bgcolor="rgba(0,0,0,0)",
             plot_bgcolor="rgba(0,0,0,0)",
-            font=dict(color="#E5E7EB"),
-            yaxis=dict(tickformat="+.1f", ticksuffix="%", gridcolor="rgba(255,255,255,0.05)"),
-            xaxis=dict(gridcolor="rgba(255,255,255,0.05)"),
+            font=dict(color=_txt["primary"]),
+            yaxis=dict(tickformat="+.1f", ticksuffix="%", gridcolor=_surf["overlay"]),
+            xaxis=dict(gridcolor=_surf["overlay"]),
             margin=dict(l=0, r=0, t=10, b=0),
         )
         st.plotly_chart(fig, use_container_width=True, config={"displayModeBar": False})
@@ -254,24 +257,35 @@ def _render_entry_list(df: pd.DataFrame) -> None:
 
     st.divider()
 
-    # 카드 형태 렌더링
+    # 카드 형태 렌더링 — 테마 팔레트 + flat_html(코드블록 노출 방지)
+    pal = get_palette()
+    _sem, _txt, _surf = pal["semantic"], pal["text"], pal["surface"]
     for _, row in df_sorted.iterrows():
-        side_color = "#EF4444" if row["side"] == "매수" else "#3B82F6"
-        ret_str = f"{row['return_pct']:+.1f}%" if pd.notna(row.get("return_pct")) else "-"
+        side_color = _sem["up"] if row["side"] == "매수" else _sem["down"]
+        ret_val = row.get("return_pct")
+        ret_html = ""
+        if row["side"] == "매도" and pd.notna(ret_val):
+            ret_color = _sem["up"] if ret_val >= 0 else _sem["down"]
+            ret_html = f"· <span style='color:{ret_color}'>{ret_val:+.1f}%</span>"
+        memo = str(row["memo"]).strip().replace("\n", "<br>") if row.get("memo") else ""
+        memo_html = (
+            f"<div style='margin-top:8px;font-size:0.88rem;color:{_txt['primary']}'>{memo}</div>"
+            if memo else ""
+        )
         st.markdown(
-            f"""<div style="border:1px solid rgba(255,255,255,0.1);border-radius:8px;
-            padding:12px 16px;margin-bottom:8px;background:rgba(255,255,255,0.03)">
-            <div style="display:flex;justify-content:space-between;align-items:center">
-              <span style="font-weight:700;font-size:1rem">{row['ticker']}</span>
-              <span style="background:{side_color};color:white;padding:2px 10px;
-                border-radius:12px;font-size:0.8rem;font-weight:600">{row['side']}</span>
-            </div>
-            <div style="color:#9CA3AF;font-size:0.82rem;margin-top:4px">
-              {row['date']} · {row.get('reason_tag','')} · {row.get('emotion_tag','')}
-              {"· <span style='color:#EF4444'>"+ret_str+"</span>" if row["side"]=="매도" else ""}
-            </div>
-            {"<div style='margin-top:8px;font-size:0.88rem;color:#D1D5DB'>"+str(row['memo'])+"</div>" if row.get('memo') else ""}
-            </div>""",
+            flat_html(f"""
+            <div style="border:1px solid {_surf['overlay']};border-radius:8px;
+              padding:12px 16px;margin-bottom:8px;background:{_surf['elevated']}">
+              <div style="display:flex;justify-content:space-between;align-items:center">
+                <span style="font-weight:700;font-size:1rem;color:{_txt['primary']}">{row['ticker']}</span>
+                <span style="background:{side_color};color:white;padding:2px 10px;
+                  border-radius:12px;font-size:0.8rem;font-weight:600">{row['side']}</span>
+              </div>
+              <div style="color:{_txt['secondary']};font-size:0.82rem;margin-top:4px">
+                {row['date']} · {row.get('reason_tag','')} · {row.get('emotion_tag','')} {ret_html}
+              </div>
+              {memo_html}
+            </div>"""),
             unsafe_allow_html=True,
         )
 

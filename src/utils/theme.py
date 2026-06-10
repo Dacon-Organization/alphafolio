@@ -29,6 +29,17 @@ CURRENCY_STYLE = (
 )
 
 
+def flat_html(html: str) -> str:
+    """여러 줄 HTML 을 마크다운-안전한 한 줄로 평탄화.
+
+    st.markdown 은 unsafe_allow_html=True 여도 CommonMark 규칙을 적용한다.
+    조건부 f-string 이 빈 문자열을 남기면 '공백만 있는 줄'이 생기고,
+    이 줄이 HTML 블록을 종료시켜 이후 들여쓰기 줄이 코드블록으로 노출된다.
+    → 모든 줄을 strip 후 공백 한 칸으로 join 해 원천 차단한다.
+    """
+    return " ".join(line.strip() for line in html.splitlines() if line.strip())
+
+
 def card_style() -> str:
     """카드 공통 inline style — 현재 테마 표면색."""
     pal = get_palette()
