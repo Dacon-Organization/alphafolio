@@ -31,7 +31,7 @@ inject_global_css()
 def _page_guard() -> pd.DataFrame:
     if st.session_state.get("df") is None:
         st.warning("먼저 🏠 홈에서 데이터를 업로드해 주세요.")
-        st.page_link("streamlit_app.py", label="🏠 홈으로 이동", icon="🏠")
+        st.page_link("home.py", label="홈으로 이동", icon="🏠")
         st.stop()
     return st.session_state.df
 

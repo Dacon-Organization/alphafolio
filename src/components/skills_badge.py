@@ -25,7 +25,7 @@ _KO_SUMMARIES: dict[str, dict[str, str]] = {
     },
     "analysis/currency-rules": {
         "name": "통화 처리 규칙",
-        "summary": "KRW·USD 혼합 포트폴리오는 USD 평가금액을 원화 환산(기본 1,450원/달러)하여 합산합니다.",
+        "summary": "KRW·USD 혼합 포트폴리오는 USD 평가금액을 원화 환산(고정 1,350원/달러)하여 합산합니다.",
         "when": "한국·미국 종목 혼합 시 자동 적용",
     },
     "analysis/advanced-metrics": {

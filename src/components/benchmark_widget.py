@@ -11,6 +11,8 @@ from datetime import datetime, timedelta
 import pandas as pd
 import streamlit as st
 
+from src.utils.colors import get_palette
+
 
 @st.cache_data(ttl=300, show_spinner=False)
 def _fetch_kospi(start: str, end: str) -> pd.DataFrame:
@@ -145,19 +147,22 @@ def render_benchmark_widget(df: pd.DataFrame) -> None:
             annotation_font_color="#EF4444",
         )
 
+    # 테마 팔레트 — 라이트/다크 동기화
+    pal = get_palette()
+    _txt, _surf = pal["text"], pal["surface"]
     fig.update_layout(
         height=320,
         paper_bgcolor="rgba(0,0,0,0)",
         plot_bgcolor="rgba(0,0,0,0)",
-        font=dict(color="#E5E7EB"),
+        font=dict(color=_txt["primary"]),
         legend=dict(orientation="h", yanchor="bottom", y=1.02, xanchor="right", x=1),
-        xaxis=dict(gridcolor="rgba(255,255,255,0.05)", showgrid=True),
+        xaxis=dict(gridcolor=_surf["overlay"], showgrid=True),
         yaxis=dict(
-            gridcolor="rgba(255,255,255,0.05)",
+            gridcolor=_surf["overlay"],
             tickformat="+.1f",
             ticksuffix="%",
             zeroline=True,
-            zerolinecolor="rgba(255,255,255,0.2)",
+            zerolinecolor=_txt["tertiary"],
         ),
         margin=dict(l=0, r=0, t=30, b=0),
     )

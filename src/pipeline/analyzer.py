@@ -15,6 +15,7 @@ import pandas as pd
 
 from src.pipeline import skills_trace as trace
 from src.pipeline.skills_trace import uses_skill
+from src.utils.fx import fx_series
 
 TRADING_DAYS = 252
 
@@ -46,9 +47,9 @@ def compute_returns(df: pd.DataFrame) -> pd.DataFrame:
 def compute_weights(df: pd.DataFrame) -> pd.DataFrame:
     """평가금액 + 비중. Spec: skills/analysis/basic-metrics.md#weights
 
-    valuation = quantity * current_price (없으면 avg_price)
+    valuation(KRW) = quantity * current_price (없으면 avg_price) * fx_rate
     weight_pct = valuation / total_valuation * 100
-    Multi-currency 보유분(KRW+USD) 평가금액 합산 시 currency-rules 적용.
+    Multi-currency 보유분(KRW+USD)은 fx_rate(고정 환율)로 원화 환산 후 합산.
     """
     out = df.copy()
     price_for_weight = out.get("current_price")
@@ -56,7 +57,8 @@ def compute_weights(df: pd.DataFrame) -> pd.DataFrame:
         price_for_weight = out["avg_price"]
     else:
         price_for_weight = price_for_weight.fillna(out["avg_price"])
-    out["valuation"] = out["quantity"].astype(float) * price_for_weight
+    out["fx_rate"] = fx_series(out)
+    out["valuation"] = out["quantity"].astype(float) * price_for_weight * out["fx_rate"]
     total = out["valuation"].sum()
     out["weight_pct"] = (out["valuation"] / total * 100) if total > 0 else 0.0
     return out
@@ -344,7 +346,8 @@ def loss_exposure(df: pd.DataFrame) -> dict:
                 "worst_loss_pct": 0.0, "worst_loss_name": None}
 
     if "avg_price" in work.columns and "quantity" in work.columns:
-        work["pl"] = work["valuation"] - work["quantity"].astype(float) * work["avg_price"]
+        fx = work["fx_rate"] if "fx_rate" in work.columns else fx_series(work)
+        work["pl"] = work["valuation"] - work["quantity"].astype(float) * work["avg_price"] * fx
     else:
         work["pl"] = work["valuation"] * work["return_rate"] / 100.0
 
@@ -390,7 +393,9 @@ def portfolio_summary(df: pd.DataFrame) -> dict:
     """
     work = compute_weights(compute_returns(df))
     total_valuation = float(work["valuation"].sum())
-    total_invested = float((work["quantity"].astype(float) * work["avg_price"]).sum())
+    total_invested = float(
+        (work["quantity"].astype(float) * work["avg_price"] * work["fx_rate"]).sum()
+    )
     total_pl = total_valuation - total_invested
     total_return = (total_pl / total_invested * 100) if total_invested > 0 else 0.0
     profitable = int((work["return_rate"] > 0).sum())

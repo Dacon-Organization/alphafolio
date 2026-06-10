@@ -221,6 +221,8 @@ def treemap_sector(df: pd.DataFrame) -> go.Figure | None:
         textfont=dict(color=TEXT["primary"], family="'Pretendard Variable', sans-serif"),
         hovertemplate="<b>%{label}</b><br>비중 %{value:.1f}%<extra></extra>",
     )
+    # 컬러바에 원시 컬럼명(return_rate) 노출 방지
+    fig.update_layout(coloraxis_colorbar=dict(title="수익률(%)"))
     return _apply_base(fig)
 
 
@@ -272,7 +274,10 @@ def waterfall_profit_contribution(df: pd.DataFrame, top_n: int = 15) -> go.Figur
     work = df.dropna(subset=["return_rate", "valuation"]).copy()
     if len(work) < 3:
         return None
-    work["pl"] = work["valuation"] - work["quantity"].astype(float) * work["avg_price"]
+    # USD 자산은 fx_rate(고정 환율)로 원가도 환산 — valuation(KRW)과 기준 일치
+    from src.utils.fx import fx_series
+    fx = work["fx_rate"] if "fx_rate" in work.columns else fx_series(work)
+    work["pl"] = work["valuation"] - work["quantity"].astype(float) * work["avg_price"] * fx
     work = work.reindex(work["pl"].abs().nlargest(top_n).index)
     work = work.sort_values("pl", ascending=False)
 

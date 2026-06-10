@@ -15,6 +15,7 @@ import streamlit as st
 
 from src.components.preset_indicator import render_preset_card
 from src.utils.colors import active_theme, get_palette
+from src.utils.theme import flat_html
 
 ROOT = Path(__file__).resolve().parent.parent.parent  # 프로젝트 루트 (참조용)
 
@@ -135,7 +136,7 @@ def render_sidebar(*, show_filters: bool = False, home_mode: bool = False) -> di
                 _sev["warning"] if achievement >= 50 else _sev["danger"]
             )
             st.markdown(
-                f"""<div style="margin:6px 0">
+                flat_html(f"""<div style="margin:6px 0">
                 <div style="display:flex;justify-content:space-between;font-size:0.8rem;color:{_txt['secondary']}">
                   <span>달성률</span><span style="color:{ach_color}">{achievement:.0f}%</span>
                 </div>
@@ -145,14 +146,14 @@ def render_sidebar(*, show_filters: bool = False, home_mode: bool = False) -> di
                 <div style="font-size:0.78rem;color:{_txt['secondary']};margin-top:3px">
                   현재 {current_ret:+.1f}% / 목표 {target_ret:+.1f}%
                 </div>
-                </div>""",
+                </div>"""),
                 unsafe_allow_html=True,
             )
 
         # ── 3. 데이터 없는데 홈도 아니면 — 홈으로 안내 ───────────
         else:
             st.info("🏠 홈에서 데이터를 업로드해 주세요.")
-            st.page_link("streamlit_app.py", label="🏠 홈으로 이동", icon="🏠")
+            st.page_link("home.py", label="홈으로 이동", icon="🏠")
 
         # ── 4. 필터 (포트폴리오/성과/종목상세) ─────────────────────
         if show_filters and df_loaded:
