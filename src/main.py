@@ -51,15 +51,6 @@ SAMPLE_OPTIONS = {
     "🪙 [멀티자산] 암호화폐 포트폴리오": "sample_crypto.csv",
 }
 
-st.set_page_config(
-    page_title="AlphaFolio — 투자 대시보드",
-    page_icon="📊",
-    layout="wide",
-    initial_sidebar_state="expanded",
-)
-inject_global_css()
-
-
 @st.cache_data(show_spinner=False)
 def _parse_cached(path_str: str, filename: str):
     """샘플/업로드 데이터 캐시 파싱 (재방문 시 즉시 응답)."""
@@ -173,6 +164,15 @@ def _idle_landing() -> None:
 
 
 def main() -> None:
+    # st.navigation 페이지로 매 rerun 실행되므로 set_page_config 는 함수 안에서 호출
+    st.set_page_config(
+        page_title="AlphaFolio — 투자 대시보드",
+        page_icon="📊",
+        layout="wide",
+        initial_sidebar_state="expanded",
+    )
+    inject_global_css()
+
     # 데이터가 있으면 사이드바 렌더 전에 먼저 분석 — sidebar에서 mode/count/skills 즉시 표시
     state: dict | None = None
     if "df" in st.session_state and st.session_state.df is not None:

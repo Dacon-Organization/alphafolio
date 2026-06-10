@@ -78,7 +78,7 @@ def _page_guard() -> pd.DataFrame:
     """데이터 없으면 홈으로 유도하고 st.stop()."""
     if st.session_state.get("df") is None:
         st.warning("먼저 🏠 홈에서 데이터를 업로드해 주세요.")
-        st.page_link("streamlit_app.py", label="🏠 홈으로 이동", icon="🏠")
+        st.page_link("home.py", label="홈으로 이동", icon="🏠")
         st.stop()
     return st.session_state.df
 
@@ -103,11 +103,12 @@ def _risk_metric_cards(df: pd.DataFrame) -> None:
     c1, c2, c3, c4 = st.columns(4)
 
     c1.metric(
-        f"{_hhi_color(conc['hhi'])} 집중도 (HHI)",
+        f"{_hhi_color(conc['hhi'])} 종목 집중도 (HHI)",
         f"{conc['hhi']:.0f}" if not pd.isna(conc["hhi"]) else "N/A",
         delta=conc["hhi_level"],
         delta_color="off",
-        help="허핀달 지수. <1500 분산 양호 / 1500~2500 보통 / ≥2500 집중 위험",
+        help="종목 비중 기준 허핀달 지수. <1500 분산 양호 / 1500~2500 보통 / ≥2500 집중 위험. "
+             "집중도 요약 표의 '섹터 HHI'는 섹터 비중 기준으로 별도 계산됩니다.",
     )
 
     top1_label = conc["top1_name"] or "-"
@@ -216,13 +217,13 @@ def main() -> None:
         # 자동 해석
         if conc["hhi"] >= 2500:
             st.warning(
-                f"🔴 HHI {conc['hhi']:.0f} — 특정 종목/섹터에 집중되어 있습니다. "
+                f"🔴 종목 HHI {conc['hhi']:.0f} — 특정 종목에 집중되어 있습니다. "
                 "분산을 검토해 보세요."
             )
         elif conc["hhi"] >= 1500:
-            st.info(f"🟡 HHI {conc['hhi']:.0f} — 보통 수준의 집중도입니다.")
+            st.info(f"🟡 종목 HHI {conc['hhi']:.0f} — 보통 수준의 집중도입니다.")
         elif not pd.isna(conc["hhi"]):
-            st.success(f"🟢 HHI {conc['hhi']:.0f} — 분산이 양호합니다.")
+            st.success(f"🟢 종목 HHI {conc['hhi']:.0f} — 분산이 양호합니다.")
 
     st.divider()
 

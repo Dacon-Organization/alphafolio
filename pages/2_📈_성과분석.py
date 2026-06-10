@@ -36,7 +36,7 @@ def _page_guard() -> pd.DataFrame:
     """데이터 없으면 홈으로 유도하고 st.stop()."""
     if st.session_state.get("df") is None:
         st.warning("먼저 🏠 홈에서 데이터를 업로드해 주세요.")
-        st.page_link("streamlit_app.py", label="🏠 홈으로 이동", icon="🏠")
+        st.page_link("home.py", label="홈으로 이동", icon="🏠")
         st.stop()
     return st.session_state.df
 
@@ -105,7 +105,12 @@ def _render_timeseries_section() -> bool:
     metrics = ts.equity_metrics(equity)
     if metrics:
         c1, c2, c3, c4 = st.columns(4)
-        c1.metric("기간 총수익률", f"{metrics['total_return_pct']:+.1f}%")
+        c1.metric(
+            "기간 총수익률",
+            f"{metrics['total_return_pct']:+.1f}%",
+            help="최근 6개월 시계열의 평가금액 변화율. 홈의 '총 수익률(보유 기준)'은 "
+                 "매수평균가 대비 손익이라 기준이 다릅니다.",
+        )
         c2.metric("연환산 변동성", f"{metrics['volatility_pct']:.1f}%")
         c3.metric("샤프 지수", f"{metrics['sharpe']:.2f}")
         c4.metric("최대 낙폭 (MDD)", f"{metrics['mdd_pct']:.1f}%")
@@ -130,8 +135,8 @@ def _render_timeseries_section() -> bool:
         for col in compare.columns:
             if col != "포트폴리오":
                 diff = port_final - compare[col].iloc[-1]
-                tone = "🔴 초과" if diff >= 0 else "🔵 미달"
-                st.caption(f"{tone} {col} 대비 {diff:+.1f}p")
+                tone = "🔴 초과 달성" if diff >= 0 else "🔵 미달"
+                st.caption(f"{col} 대비 {diff:+.1f}%p {tone}")
 
     roll = ts.rolling_metrics(equity, window=20)
     if not roll.empty:
