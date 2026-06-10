@@ -26,7 +26,7 @@ def _how_return_calc() -> None:
 | **총 손익** | 모든 종목 손익 합산 |
 | **포트폴리오 수익률** | 총 손익 ÷ 총 매수원가 × 100 |
 
-> 💱 **통화 처리**: 미국 주식(USD)은 1달러 = 1,450원 기준으로 환산하여 합산합니다.
+> 💱 **통화 처리**: 미국 주식(USD)은 1달러 = 1,350원(고정 환율) 기준으로 환산하여 합산합니다.
 > ⚠️ **세전 기준**: 증권거래세·양도세는 별도 계산이 필요합니다.
 > 📌 **현재가**: 매 분석 시작 시 KRX/yfinance에서 실시간 조회합니다(5분 캐시).
 """)
@@ -41,7 +41,7 @@ def render_kpi_cards(summary: dict) -> None:
     with cols[0]:
         st.markdown(
             kpi_card(
-                "총 수익률 (세전)",
+                "총 수익률 (보유 기준·세전)",
                 format_percent(ret, decimals=2),
                 badge(format_currency(pl), delta_variant),
             ),
@@ -51,7 +51,7 @@ def render_kpi_cards(summary: dict) -> None:
     with cols[1]:
         st.markdown(
             kpi_card(
-                "총 손익 (세전)",
+                "총 손익 (보유 기준·세전)",
                 currency_span(format_currency(pl)),
                 badge(format_percent(ret, decimals=2), delta_variant),
             ),

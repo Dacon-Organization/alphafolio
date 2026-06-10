@@ -38,7 +38,7 @@ SORT_OPTIONS = {
 def _page_guard() -> pd.DataFrame:
     if st.session_state.get("df") is None:
         st.warning("먼저 🏠 홈에서 데이터를 업로드해 주세요.")
-        st.page_link("streamlit_app.py", label="🏠 홈으로 이동", icon="🏠")
+        st.page_link("home.py", label="홈으로 이동", icon="🏠")
         st.stop()
     return st.session_state.df
 
@@ -111,7 +111,10 @@ def _build_display_table(df: pd.DataFrame) -> tuple[pd.DataFrame, dict]:
             help="한국 관습: 양수=빨강, 음수=파랑 (테이블 자체 색상은 Streamlit 제약)",
         )
     if "평가금액" in out.columns:
-        col_cfg["평가금액"] = st.column_config.NumberColumn("평가금액", format="₩%.0f")
+        col_cfg["평가금액"] = st.column_config.NumberColumn(
+            "평가금액", format="₩%.0f",
+            help="원화 환산 금액 (USD 자산은 1,350원/달러 고정 환율 적용)",
+        )
     if "비중(%)" in out.columns:
         col_cfg["비중(%)"] = st.column_config.ProgressColumn(
             "비중(%)", min_value=0.0, max_value=100.0, format="%.1f%%"
@@ -119,9 +122,13 @@ def _build_display_table(df: pd.DataFrame) -> tuple[pd.DataFrame, dict]:
     if "수량" in out.columns:
         col_cfg["수량"] = st.column_config.NumberColumn("수량", format="%.0f")
     if "매수가" in out.columns:
-        col_cfg["매수가"] = st.column_config.NumberColumn("매수가", format="%.0f")
+        col_cfg["매수가"] = st.column_config.NumberColumn(
+            "매수가", format="%.0f", help="종목 통화 기준 (KR=원, US=달러)",
+        )
     if "현재가" in out.columns:
-        col_cfg["현재가"] = st.column_config.NumberColumn("현재가", format="%.0f")
+        col_cfg["현재가"] = st.column_config.NumberColumn(
+            "현재가", format="%.0f", help="종목 통화 기준 (KR=원, US=달러)",
+        )
 
     return out, col_cfg
 

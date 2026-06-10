@@ -22,8 +22,8 @@ import pandas as pd
 from src.pipeline.analyzer import max_drawdown, sharpe_ratio, volatility_annual
 from src.pipeline.skills_trace import uses_skill
 
-# 다중통화 합산용 고정 환율(데모) — 런타임 환율 의존 제거, 결정론 보장
-USD_KRW = 1350.0
+# 다중통화 합산용 고정 환율 — src/utils/fx.py 단일 진실 공급원
+from src.utils.fx import USD_KRW  # noqa: F401 (하위 호환 re-export)
 BENCHMARK_TICKERS = {"^KOSPI": "코스피", "^SP500": "S&P 500"}
 TRADING_DAYS = 252
 
