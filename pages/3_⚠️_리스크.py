@@ -20,6 +20,7 @@ from src.pipeline.analyzer import (
     loss_exposure,
 )
 from src.pipeline.visualizer import correlation_heatmap, select_chart
+from src.utils.colors import get_palette
 from src.utils.formatting import format_currency
 from src.utils.theme import inject_global_css
 
@@ -137,6 +138,103 @@ def _risk_metric_cards(df: pd.DataFrame) -> None:
     # 분석 근거는 사이드바 Skills 패널에서 확인 가능
 
 
+@st.fragment
+def _rebalance_simulator(df: pd.DataFrame) -> None:
+    """리밸런싱 what-if 시뮬레이터.
+
+    선택 종목의 목표 비중을 슬라이더로 조절하면, 초과분을 나머지 종목에
+    현재 비중 비례로 배분했을 때의 HHI·Top1 변화를 즉시 보여준다.
+    슬라이더 조작은 fragment 안에서만 리런 → 페이지 전체 재계산 없음.
+    """
+    work = df.dropna(subset=["weight_pct"]).copy()
+    if len(work) < 3:
+        return
+
+    with st.expander("⚖️ 리밸런싱 시뮬레이터 — 비중을 조절하면 집중도가 어떻게 변할까?", expanded=True):
+        top = work.sort_values("weight_pct", ascending=False)
+        names = top["name"].astype(str).tolist()
+
+        col_sel, col_sld = st.columns([1, 2])
+        with col_sel:
+            target_name = st.selectbox("조절할 종목", names, index=0, key="rebal_stock")
+        cur_w = float(top.loc[top["name"] == target_name, "weight_pct"].iloc[0])
+        with col_sld:
+            new_w = st.slider(
+                f"{target_name} 목표 비중 (%)",
+                min_value=0.0,
+                max_value=round(max(cur_w, 1.0), 1),
+                value=round(min(cur_w, 20.0), 1),
+                step=0.5,
+                key="rebal_target",
+                help="줄어든 비중은 나머지 종목에 현재 비중 비례로 배분합니다.",
+            )
+
+        # ── 시뮬레이션: 선택 종목 → new_w, 나머지는 비례 스케일 ──
+        before = work[["name", "weight_pct"]].copy()
+        after = before.copy()
+        others_total = 100.0 - cur_w
+        scale = (100.0 - new_w) / others_total if others_total > 0 else 0.0
+        after["weight_pct"] = after.apply(
+            lambda r: new_w if str(r["name"]) == target_name else r["weight_pct"] * scale,
+            axis=1,
+        )
+
+        def _hhi(w: pd.Series) -> float:
+            return float((w ** 2).sum())
+
+        def _hhi_level(h: float) -> str:
+            return "집중 위험" if h >= 2500 else ("보통" if h >= 1500 else "분산 양호")
+
+        hhi_before, hhi_after = _hhi(before["weight_pct"]), _hhi(after["weight_pct"])
+        top1_before = float(before["weight_pct"].max())
+        top1_after = float(after["weight_pct"].max())
+
+        m1, m2, m3 = st.columns(3)
+        m1.metric(
+            "종목 HHI", f"{hhi_after:.0f}",
+            delta=f"{hhi_after - hhi_before:+.0f} ({_hhi_level(hhi_after)})",
+            delta_color="inverse",
+        )
+        m2.metric(
+            "Top1 비중", f"{top1_after:.1f}%",
+            delta=f"{top1_after - top1_before:+.1f}%p",
+            delta_color="inverse",
+        )
+        sell_amount = (cur_w - new_w) / 100.0 * float(work["valuation"].sum()) \
+            if "valuation" in work.columns else 0.0
+        m3.metric(
+            "필요 매도 금액", f"{sell_amount:,.0f}원",
+            help="현재 총 평가금액 기준, 목표 비중 도달에 필요한 매도 규모 (수수료·세금 제외)",
+        )
+
+        # ── 전/후 비중 비교 차트 (상위 8종목) ──
+        import plotly.graph_objects as go
+        pal = get_palette()
+        _sem, _txt, _surf = pal["semantic"], pal["text"], pal["surface"]
+        show = before.sort_values("weight_pct", ascending=False).head(8)["name"].tolist()
+        b = before.set_index("name").loc[show, "weight_pct"]
+        a = after.set_index("name").loc[show, "weight_pct"]
+        fig = go.Figure([
+            go.Bar(name="현재", x=show, y=b.values, marker_color=_sem["down"],
+                   text=[f"{v:.1f}%" for v in b.values], textposition="outside"),
+            go.Bar(name="리밸런싱 후", x=show, y=a.values, marker_color=_sem["up"],
+                   text=[f"{v:.1f}%" for v in a.values], textposition="outside"),
+        ])
+        fig.update_layout(
+            barmode="group", height=280,
+            paper_bgcolor="rgba(0,0,0,0)", plot_bgcolor="rgba(0,0,0,0)",
+            font=dict(color=_txt["primary"]),
+            yaxis=dict(title="비중 (%)", gridcolor=_surf["overlay"]),
+            legend=dict(orientation="h", y=1.15, x=0),
+            margin=dict(l=0, r=0, t=10, b=0),
+        )
+        st.plotly_chart(fig, use_container_width=True, config={"displayModeBar": False})
+        st.caption(
+            "* 시뮬레이션 결과는 통계 요약이며 매매 권유가 아닙니다. "
+            "실제 리밸런싱 시 수수료·세금·호가 단위를 고려하세요."
+        )
+
+
 def _disclaimer() -> None:
     """리스크 면책."""
     st.caption(
@@ -224,6 +322,10 @@ def main() -> None:
             st.info(f"🟡 종목 HHI {conc['hhi']:.0f} — 보통 수준의 집중도입니다.")
         elif not pd.isna(conc["hhi"]):
             st.success(f"🟢 종목 HHI {conc['hhi']:.0f} — 분산이 양호합니다.")
+
+    # ─── 2.5 리밸런싱 시뮬레이터 (what-if) ───────────────────────
+    if len(df_filtered) >= 3 and "weight_pct" in df_filtered.columns:
+        _rebalance_simulator(df_filtered)
 
     st.divider()
 

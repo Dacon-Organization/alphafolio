@@ -76,6 +76,45 @@ def _process_data(df: pd.DataFrame) -> dict:
     return {"df": df, "summary": summary, "mode": mode, "insights": insights}
 
 
+def _load_demo_scenario() -> dict:
+    """데모 풀 시나리오 적재 (보유현황 + 시계열 + 배당 + 매매일지).
+
+    샘플 탭과 온보딩 다이얼로그 양쪽에서 재사용.
+    """
+    sample_path = DATA_DIR / "sample_full.csv"
+    df_cached, meta_cached = _parse_cached(str(sample_path), sample_path.name)
+    st.session_state.df = df_cached
+    st.session_state.filename = sample_path.name
+    st.session_state.parse_meta = meta_cached
+    from src.pipeline.demo_seed import load_full_demo
+    return load_full_demo()
+
+
+@st.dialog("👋 AlphaFolio 시작하기")
+def _onboarding_dialog() -> None:
+    """첫 방문 온보딩 — 세션당 1회 자동 표시, 가이드 버튼으로 재열기."""
+    st.markdown(
+        """
+**증권사 CSV 한 장이면 포트폴리오 분석이 끝납니다.**
+
+1. 📁 **데이터 입력** — 증권사 CSV 업로드, 샘플 체험, 직접 입력 중 선택
+2. 📊 **7개 분석 페이지** — 구성·성과·리스크·종목상세·리포트·매매일지
+3. 💡 **자동 인사이트** — 집중 위험·손실 패턴을 규칙 기반으로 진단
+
+처음이라면 아래 버튼으로 **모든 기능이 켜진 데모**를 바로 체험해 보세요.
+"""
+    )
+    if st.button("🎬 데모 풀 시나리오 바로 시작", type="primary", use_container_width=True):
+        with st.status("데모 데이터 적재 중…", expanded=False) as s:
+            info = _load_demo_scenario()
+            s.update(
+                label=f"✅ 로드 완료 (매매일지 {info['journal_count']}건)",
+                state="complete",
+            )
+        st.rerun()
+    st.caption("나중에 보려면 홈 우측 상단 **❓ 가이드** 버튼을 누르세요.")
+
+
 def _idle_landing() -> None:
     """메인 화면 데이터 입력 — 탭 3종."""
     st.markdown(
@@ -129,21 +168,20 @@ def _idle_landing() -> None:
             if sample_path.exists():
                 with st.status("샘플 데이터 로드 중…", expanded=False) as s:
                     s.update(label="📄 파일 읽는 중")
-                    df_cached, meta_cached = _parse_cached(
-                        str(sample_path), sample_path.name
-                    )
-                    st.session_state.df = df_cached
-                    st.session_state.filename = sample_path.name
-                    st.session_state.parse_meta = meta_cached
                     if is_demo:
                         s.update(label="📈 시계열·배당·매매일지 적재 중")
-                        from src.pipeline.demo_seed import load_full_demo
-                        info = load_full_demo()
+                        info = _load_demo_scenario()
                         s.update(
                             label=f"✅ 데모 시나리오 로드 완료 (매매일지 {info['journal_count']}건)",
                             state="complete",
                         )
                     else:
+                        df_cached, meta_cached = _parse_cached(
+                            str(sample_path), sample_path.name
+                        )
+                        st.session_state.df = df_cached
+                        st.session_state.filename = sample_path.name
+                        st.session_state.parse_meta = meta_cached
                         s.update(label="✅ 완료", state="complete")
                 st.rerun()
             else:
@@ -189,6 +227,18 @@ def main() -> None:
         for k in list(st.session_state.keys()):
             del st.session_state[k]
         st.rerun()
+
+    # ─── 온보딩 — 첫 방문 시 1회 자동 표시 + ❓ 가이드로 재열기 ───
+    _, guide_col = st.columns([8, 1])
+    with guide_col:
+        if st.button("❓ 가이드", help="앱 사용법과 데모 바로가기"):
+            _onboarding_dialog()
+    # query param 으로 새로고침(테마 전환 등) 후 재등장 방지 — 진짜 첫 방문에만
+    already_toured = st.query_params.get("tour") == "1"
+    if state is None and not st.session_state.get("onboarding_shown") and not already_toured:
+        st.session_state["onboarding_shown"] = True
+        st.query_params["tour"] = "1"
+        _onboarding_dialog()
 
     if state is None:
         _idle_landing()

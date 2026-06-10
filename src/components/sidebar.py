@@ -20,6 +20,63 @@ from src.utils.theme import flat_html
 ROOT = Path(__file__).resolve().parent.parent.parent  # 프로젝트 루트 (참조용)
 
 
+# ─── 테마 토글 CCv2 컴포넌트 (모듈 1회 등록) ─────────────────────
+# Streamlit 은 프로그래매틱 테마 변경 API 가 없다. 사용자 테마 선택은
+# 브라우저 localStorage 의 `stActiveTheme-{path}-v2` 키에 저장되므로,
+# CCv2(메인 페이지 컨텍스트 JS)로 이 키를 직접 바꾸고 reload 한다.
+_THEME_TOGGLE = st.components.v2.component(
+    "theme_toggle",
+    html="<button id='theme-btn' type='button'></button>",
+    css="""
+#theme-btn {
+  width: 100%;
+  padding: 0.4rem 0.75rem;
+  border: 1px solid var(--st-color-border, rgba(128,128,128,0.35));
+  border-radius: 8px;
+  background: transparent;
+  color: var(--st-color-text, inherit);
+  font-size: 0.875rem;
+  font-family: inherit;
+  cursor: pointer;
+}
+#theme-btn:hover {
+  border-color: var(--st-color-primary, #E5484D);
+  color: var(--st-color-primary, #E5484D);
+}
+""",
+    js="""
+export default function (component) {
+  const { data, parentElement } = component
+  const btn = parentElement.querySelector("#theme-btn")
+  if (!btn) return
+  btn.textContent = data?.label ?? "테마 전환"
+  btn.onclick = () => {
+    const next = data?.next ?? "Dark"
+    // 현재 경로 + 기존에 저장된 모든 페이지 키를 일괄 갱신
+    const key = `stActiveTheme-${window.location.pathname}-v2`
+    localStorage.setItem(key, JSON.stringify(next))
+    Object.keys(localStorage)
+      .filter((k) => k.startsWith("stActiveTheme-"))
+      .forEach((k) => localStorage.setItem(k, JSON.stringify(next)))
+    window.location.reload()
+  }
+}
+""",
+)
+
+
+def _render_theme_toggle() -> None:
+    """다크/라이트 전환 토글 버튼 (사이드바 하단 공통)."""
+    _is_light = active_theme() == "light"
+    _THEME_TOGGLE(
+        data={
+            "label": "🌙 다크 모드로 전환" if _is_light else "☀️ 라이트 모드로 전환",
+            "next": "Dark" if _is_light else "Light",
+        },
+        key="theme_toggle",
+    )
+
+
 def apply_filters(df: pd.DataFrame) -> pd.DataFrame:
     """세션 필터(시장·섹터·수익률 범위)를 DataFrame에 적용."""
     result = df.copy()
@@ -199,13 +256,8 @@ def render_sidebar(*, show_filters: bool = False, home_mode: bool = False) -> di
                     st.session_state.pop(_k, None)
                 st.rerun()
 
-        # ── 5. 테마 안내 (모든 페이지 공통, 하단 고정) ─────────────
+        # ── 5. 테마 전환 토글 (모든 페이지 공통, 하단 고정) ─────────
         st.divider()
-        _is_light = active_theme() == "light"
-        st.caption(
-            f"{'☀️ 라이트' if _is_light else '🌙 다크'} 모드 · "
-            "전환: 우측 상단 **⋮ 메뉴 → System / Light / Dark**"
-        )
-        st.caption("전환 후 차트는 다음 클릭(rerun) 시 색이 맞춰집니다.")
+        _render_theme_toggle()
 
     return actions
