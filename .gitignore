@@ -13,6 +13,7 @@ __pycache__/
 # Data (raw downloads, but keep sample CSVs)
 data/raw/
 data/cache/
+data/journal.db
 
 # Build logs (Spec-1 ticker_master)
 ticker_master_build*.log

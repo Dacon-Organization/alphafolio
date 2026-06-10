@@ -52,15 +52,25 @@ EMOTION_TAGS = [
 RESULT_TAGS = ["✅ 예상대로", "❌ 예상과 반대", "🔄 진행중", "📊 아직 판단 불가"]
 
 
-# ─── session_state 초기화 ─────────────────────────────────────────
+# ─── session_state 초기화 (SQLite 자동 로드) ──────────────────────
 
 def _init_journal() -> None:
     if "journal_entries" not in st.session_state:
         st.session_state.journal_entries = []
+    # 앱(세션) 시작 시 로컬 DB 기록을 1회 자동 적재 — 사용자 입력 영속화
+    if not st.session_state.get("journal_db_loaded"):
+        from src.pipeline import journal_store
+        db_entries = journal_store.fetch_all()
+        if db_entries:
+            st.session_state.journal_entries = db_entries + st.session_state.journal_entries
+        st.session_state["journal_db_loaded"] = True
 
 
 def _add_entry(entry: dict) -> None:
     st.session_state.journal_entries.append(entry)
+    # 사용자 입력 기록은 로컬 SQLite 에도 저장 (다음 실행 시 자동 로드)
+    from src.pipeline import journal_store
+    journal_store.insert(entry)
 
 
 def _get_df() -> pd.DataFrame:
@@ -386,7 +396,7 @@ def main() -> None:
     st.title("📔 매매일지")
     st.caption(
         "매매 근거와 심리 상태를 기록해 나만의 투자 패턴을 파악합니다. "
-        "데이터는 세션 동안 유지됩니다."
+        "직접 입력한 기록은 로컬 DB(data/journal.db)에 저장되어 다음 실행 시 자동 복원됩니다."
     )
 
     tab_new, tab_list, tab_stats, tab_perf = st.tabs(
