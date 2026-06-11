@@ -112,7 +112,7 @@
   <div class="substat" style="margin-top:34px;max-width:760px;">
     <div class="s center"><div class="v a">8</div><div class="l">분석 페이지</div></div>
     <div class="s center"><div class="v">25+</div><div class="l">분석 Skill 문서</div></div>
-    <div class="s center"><div class="v g">152</div><div class="l">통과 테스트</div></div>
+    <div class="s center"><div class="v g">159</div><div class="l">통과 테스트</div></div>
     <div class="s center"><div class="v">18종</div><div class="l">차트 유형</div></div>
   </div>
   <p style="margin-top:28px;font-size:16px;color:var(--text3);">PLAF Demo Day · 투자 데이터 시각화 대시보드</p>
@@ -170,9 +170,9 @@
   </div>
   <div class="grid2" style="margin-top:18px;">
     <div class="card"><h3>📈 성과분석</h3><p>자산곡선+낙폭, 벤치마크 대비(시작=100), 롤링 변동성·샤프, 배당·인컴 분석을 한 페이지에.</p></div>
-    <div class="card"><h3>📔 거래 성과</h3><p>FIFO 실현손익 · <b>승률 74%</b> · 손익비 2.34 · 평균보유 58일 — 실제 사고판 결과의 성적표.</p></div>
+    <div class="card"><h3>⚖️ 리밸런싱 시뮬레이터</h3><p>집중 위험 경고에서 바로 what-if — 비중 슬라이더로 <b>HHI 2601→1858</b>·필요 매도금액을 즉시 확인.</p></div>
   </div>
-  <div class="note">⚡ 멀티페이지는 <b>사이드바 링크</b>로 이동해야 세션 데이터가 유지됩니다. (주소창 직접 입력 시 새 세션)</div>
+  <div class="note">🆕 첫 방문 <b>온보딩 원클릭 데모</b> · 매매일지 <b>로컬 DB 자동 저장</b> · 사이드바 <b>🌗 테마 토글</b> · FIFO 거래 성과(승률 74% · 손익비 2.34)</div>
 </section>
 
 <!-- 5. 차별점1 Skills -->
@@ -260,11 +260,11 @@
   <div class="grid4" style="margin-top:16px;">
     <div class="stat"><div class="v">8</div><div class="l">분석 페이지</div></div>
     <div class="stat"><div class="v a">25+</div><div class="l">분석 Skill</div></div>
-    <div class="stat"><div class="v g">152</div><div class="l">통과 테스트</div></div>
+    <div class="stat"><div class="v g">159</div><div class="l">통과 테스트</div></div>
     <div class="stat"><div class="v">18종</div><div class="l">차트 유형</div></div>
   </div>
   <div class="grid2" style="margin-top:18px;">
-    <div class="card"><h3>✅ 견고함</h3><p>pytest 152 + E2E 스모크 + Playwright 실브라우저 QA.
+    <div class="card"><h3>✅ 견고함</h3><p>pytest 159 + E2E 스모크 + Playwright 실브라우저 QA.
       결측·이상치·다국가·다통화를 graceful 처리.</p></div>
     <div class="card"><h3>🛠️ 관리자 모드</h3><p>세션 데이터 직접 편집·무결성 점검·JSON 백업/복원까지 —
       운영 가능한 수준의 콘솔.</p></div>
@@ -305,7 +305,7 @@
     <div class="vcol">
       <ul>
         <li><b>한국 관습 색상</b> — 상승 <span class="up">빨강</span> / 하락 <span class="down">파랑</span></li>
-        <li><b>다크 기본 + 라이트 모드</b> — 사용자가 토글로 즉시 전환</li>
+        <li><b>다크 기본 + 라이트 모드</b> — 사이드바 원클릭 토글로 즉시 전환</li>
         <li><b>조건 기반 차트 선택</b> — 데이터에 맞는 차트를 자동 결정</li>
         <li><b>등폭 숫자·통화 정렬</b> — 금액을 한눈에 비교</li>
         <li><b>모바일 대응</b> — 반응형 레이아웃</li>
@@ -409,15 +409,15 @@
     </div>
     <div class="rm">
       <h3>🔗 실데이터 연동 강화 <span class="st now">진행</span></h3>
-      <p>pykrx · DART 공시로 <b>실시간 시세·재무·공시</b>를 더 깊게. 데모 신뢰도를 실데이터로 끌어올림.</p>
+      <p>pykrx · DART 공시로 <b>실시간 시세·재무·공시</b>를 더 깊게. 코인은 이미 <b>Upbit 실시세</b> 연동 완료.</p>
     </div>
     <div class="rm">
-      <h3>⚡ 성능 최적화 <span class="st now">진행</span></h3>
-      <p><b>st.fragment 부분 리런</b>으로 탭·차트 클릭 시 전체 새로고침 제거 → 즉각적인 반응성.</p>
+      <h3>💾 데이터 영속화 확장 <span class="st next">다음 단계</span></h3>
+      <p>매매일지 <b>로컬 SQLite 자동 저장 완료</b> → 클라우드 DB(Supabase 등)로 확장해 어디서나 이어쓰기.</p>
     </div>
     <div class="rm">
-      <h3>🪙 멀티자산 확장 PoC <span class="st now">진행</span></h3>
-      <p>비전의 "문서만 바꾸면 확장"을 <b>코인/채권 Skills.md 추가</b>로 실증. 엔진 변경 0줄.</p>
+      <h3>🪙 멀티자산 확장 <span class="st now">PoC 실증 완료</span></h3>
+      <p>"문서만 바꾸면 확장"을 <b>암호화폐 Skills.md + 샘플</b>로 실증 — 엔진 변경 0줄로 코인 분석 동작.</p>
     </div>
   </div>
 </section>
@@ -430,7 +430,7 @@
   <div style="margin-top:28px;">
     <span class="pill">+21.1% 수익 · 샤프 1.98</span>
     <span class="pill">승률 74% · 손익비 2.34</span>
-    <span class="pill">152 tests passed</span>
+    <span class="pill">159 tests passed</span>
   </div>
   <p style="margin-top:28px;font-size:17px;color:var(--text2);">감사합니다 · Q&amp;A</p>
 </section>
