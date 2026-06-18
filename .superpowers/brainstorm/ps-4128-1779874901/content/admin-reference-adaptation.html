@@ -1,0 +1,146 @@
+<h2>관리자 대시보드 레퍼런스를 AlphaFolio에 옮기기</h2>
+<p class="subtitle">
+  Ember 관리자 화면의 장점은 “정보 밀도, 좌측 내비게이션, KPI 카드, 기간 필터, 작업 피드”입니다.
+  AlphaFolio는 이를 관리자용이 아니라 개인 투자 매니지먼트용으로 바꿔 적용할 수 있습니다.
+</p>
+
+<div class="split">
+  <div class="mockup">
+    <div class="mockup-header">레퍼런스에서 가져올 패턴</div>
+    <div class="mockup-body">
+      <div style="display:grid;grid-template-columns:120px 1fr;gap:12px;min-height:260px;">
+        <div style="background:#f4f1eb;border:1px solid #e5dfd6;border-radius:10px;padding:12px;">
+          <div style="font-weight:800;color:#b45309;margin-bottom:14px;">Ember Admin</div>
+          <div class="placeholder">대시보드</div>
+          <div class="placeholder">회원 관리</div>
+          <div class="placeholder">분석</div>
+          <div class="placeholder">시스템</div>
+        </div>
+        <div>
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;">
+            <strong>운영 현황</strong>
+            <span style="font-size:12px;color:#6b7280;">최근 7일</span>
+          </div>
+          <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-bottom:12px;">
+            <div class="placeholder">KPI</div>
+            <div class="placeholder">KPI</div>
+            <div class="placeholder">KPI</div>
+            <div class="placeholder">KPI</div>
+          </div>
+          <div style="display:grid;grid-template-columns:1.4fr .8fr;gap:8px;">
+            <div class="placeholder" style="height:120px;">추이 차트</div>
+            <div class="placeholder" style="height:120px;">상태/알림</div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="mockup">
+    <div class="mockup-header">AlphaFolio 적용안</div>
+    <div class="mockup-body">
+      <div style="display:grid;grid-template-columns:132px 1fr;gap:12px;min-height:260px;">
+        <div style="background:#111827;color:white;border-radius:10px;padding:12px;">
+          <div style="font-weight:800;color:#fbbf24;margin-bottom:14px;">AlphaFolio</div>
+          <div class="placeholder">홈</div>
+          <div class="placeholder">포트폴리오</div>
+          <div class="placeholder">매매 일지</div>
+          <div class="placeholder">뉴스/수급</div>
+          <div class="placeholder">리포트</div>
+        </div>
+        <div>
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;">
+            <strong>내 투자 상태</strong>
+            <span style="font-size:12px;color:#2563eb;">1주 · 2주 · 1개월 · 직접 선택</span>
+          </div>
+          <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-bottom:12px;">
+            <div class="placeholder">수익률</div>
+            <div class="placeholder">변동성</div>
+            <div class="placeholder">집중도</div>
+            <div class="placeholder">일지 작성률</div>
+          </div>
+          <div style="display:grid;grid-template-columns:1.3fr .9fr;gap:8px;">
+            <div class="placeholder" style="height:120px;">기간별 성과 + 설명</div>
+            <div class="placeholder" style="height:120px;">뉴스/외인 수급/다음 행동</div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="cards">
+  <div class="card" data-choice="balanced" onclick="toggleSelect(this)">
+    <div class="card-image">
+      <div class="mockup">
+        <div class="mockup-header">추천: 개인 관리형 대시보드</div>
+        <div class="mockup-body">
+          <div class="placeholder">좌측: 홈 · 입력 · 분석 · 매매일지 · 리포트</div>
+          <div class="placeholder">상단: 기간 선택 + 데이터 상태 + 튜토리얼 재보기</div>
+          <div class="placeholder">중앙: KPI, 차트, 쉬운 해설, 근거 카드</div>
+          <div class="placeholder">우측: 오늘의 시장 맥락, 외인/기관 수급, 일지 알림</div>
+        </div>
+      </div>
+    </div>
+    <div class="card-body">
+      <h3>A. 균형형</h3>
+      <p>Demo Day에 가장 적합합니다. 관리자 대시보드의 전문성을 가져오되, 초심자가 길을 잃지 않도록 설명과 튜토리얼을 함께 둡니다.</p>
+    </div>
+  </div>
+
+  <div class="card" data-choice="pro" onclick="toggleSelect(this)">
+    <div class="card-image">
+      <div class="mockup">
+        <div class="mockup-header">프로 분석형</div>
+        <div class="mockup-body">
+          <div class="placeholder">좌측 메뉴를 세분화: 성과 · 리스크 · 코호트 · 커널 · 수급</div>
+          <div class="placeholder">대형 차트와 표 중심, 설명은 접힌 패널</div>
+          <div class="placeholder">고급 필터와 지표 비교를 전면 배치</div>
+        </div>
+      </div>
+    </div>
+    <div class="card-body">
+      <h3>B. 전문가형</h3>
+      <p>분석이 깊어 보이는 장점이 있지만 첫 사용자에게는 어렵습니다. 발표용으로는 “멋있지만 사용법이 빡빡한” 인상이 날 수 있습니다.</p>
+    </div>
+  </div>
+
+  <div class="card" data-choice="coach" onclick="toggleSelect(this)">
+    <div class="card-image">
+      <div class="mockup">
+        <div class="mockup-header">코치형</div>
+        <div class="mockup-body">
+          <div class="placeholder">첫 화면: 오늘 해야 할 3가지</div>
+          <div class="placeholder">분석보다 추천 행동, 일지 질문, 리포트 요약을 전면 배치</div>
+          <div class="placeholder">차트는 보조 영역으로 축소</div>
+        </div>
+      </div>
+    </div>
+    <div class="card-body">
+      <h3>C. 코치형</h3>
+      <p>개인화가 강하게 느껴집니다. 다만 투자 대시보드의 “데이터 분석력”을 평가자에게 보여주는 힘은 A보다 약할 수 있습니다.</p>
+    </div>
+  </div>
+</div>
+
+<div class="section">
+  <div class="pros-cons">
+    <div class="pros">
+      <h4>문서/시각 산출물 방식</h4>
+      <ul>
+        <li>문서는 한글 본문 + 영어 키워드 병기 방식으로 작성합니다.</li>
+        <li>예: “투자 집중도(Concentration Risk)”, “기간 성과(Period Return)”.</li>
+        <li>발표용 HTML 시각 대시보드는 별도 산출물로 만들어 구조를 빠르게 확인합니다.</li>
+        <li>영어만 읽는 문서는 피하고, 개발 식별자와 기술 용어만 영어를 섞습니다.</li>
+      </ul>
+    </div>
+    <div class="cons">
+      <h4>주의할 점</h4>
+      <ul>
+        <li>관리자 대시보드를 그대로 복사하면 개인 투자 서비스가 아니라 운영툴처럼 보일 수 있습니다.</li>
+        <li>메뉴가 너무 많으면 초심자가 어렵게 느낍니다.</li>
+        <li>실시간 뉴스/수급은 MVP에서는 캐시된 베타 기능으로 표현하는 편이 안정적입니다.</li>
+      </ul>
+    </div>
+  </div>
+</div>

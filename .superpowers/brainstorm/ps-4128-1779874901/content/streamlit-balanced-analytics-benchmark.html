@@ -1,0 +1,149 @@
+<h2>Streamlit 기준 균형형 대시보드 보강안</h2>
+<p class="subtitle">
+  방향은 균형형으로 유지하되, 관리자 대시보드처럼 빽빽하게 붙이지 않고
+  “넓은 여백 + 명확한 흐름 + 쉬운 분석 설명”을 중심으로 조정합니다.
+</p>
+
+<div class="mockup">
+  <div class="mockup-header">첫 화면 구조: 붙어 있는 운영툴이 아니라, 여백 있는 개인 투자 관리 화면</div>
+  <div class="mockup-body">
+    <div style="display:grid;grid-template-columns:148px 1fr;gap:24px;min-height:360px;">
+      <div style="background:#101827;color:white;border-radius:8px;padding:18px 14px;">
+        <div style="font-weight:800;color:#f5c542;margin-bottom:22px;">AlphaFolio</div>
+        <div class="placeholder" style="margin-bottom:12px;">홈</div>
+        <div class="placeholder" style="margin-bottom:12px;">입력</div>
+        <div class="placeholder" style="margin-bottom:12px;">내 대시보드</div>
+        <div class="placeholder" style="margin-bottom:12px;">성과 분석</div>
+        <div class="placeholder" style="margin-bottom:12px;">매매 일지</div>
+        <div class="placeholder" style="margin-bottom:12px;">뉴스/수급</div>
+      </div>
+
+      <div style="display:flex;flex-direction:column;gap:24px;">
+        <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:20px;">
+          <div>
+            <div style="font-size:12px;color:#64748b;margin-bottom:8px;">Personal Investment Management</div>
+            <h3 style="margin:0 0 6px 0;">내 투자 판단을 설명하는 포트폴리오 대시보드</h3>
+            <p style="margin:0;color:#64748b;">보유 종목, 매수 근거, 기간 성과, 뉴스/수급 맥락을 한 화면에서 연결합니다.</p>
+          </div>
+          <div style="display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end;">
+            <button class="mock-button">1주</button>
+            <button class="mock-button">2주</button>
+            <button class="mock-button">1개월</button>
+            <button class="mock-button">직접 선택</button>
+          </div>
+        </div>
+
+        <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:16px;">
+          <div class="placeholder" style="height:72px;">총 평가금액</div>
+          <div class="placeholder" style="height:72px;">기간 수익률</div>
+          <div class="placeholder" style="height:72px;">최대 기여 종목</div>
+          <div class="placeholder" style="height:72px;">집중도 위험</div>
+        </div>
+
+        <div style="display:grid;grid-template-columns:1.35fr .85fr;gap:20px;">
+          <div class="placeholder" style="height:180px;">포트폴리오 가치 추이 + 손익 기여도</div>
+          <div class="placeholder" style="height:180px;">오늘 볼 것: 일지, 뉴스, 외인/기관 수급</div>
+        </div>
+
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:20px;">
+          <div class="placeholder" style="height:116px;">쉬운 설명: 이 차트가 뜻하는 것</div>
+          <div class="placeholder" style="height:116px;">전문가 보기: 공식, 가정, 데이터 한계</div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="section">
+  <h3>Streamlit 구현에 맞는 벤치마킹 포인트</h3>
+  <div class="pros-cons">
+    <div class="pros">
+      <h4>도입하면 좋은 것</h4>
+      <ul>
+        <li><strong>st.page_link</strong>: 기본 멀티페이지를 유지하면서 좌측 메뉴를 더 제품답게 구성</li>
+        <li><strong>st.dialog</strong>: 첫 접속 튜토리얼 모달 구현</li>
+        <li><strong>st.data_editor</strong>: 직접 입력을 표 형태로 추가/수정 가능하게 구성</li>
+        <li><strong>st.plotly_chart</strong>: 선택 가능한 인터랙티브 차트와 드릴다운</li>
+        <li><strong>st.status</strong>: “데이터 표준화 → 가격 조회 → 지표 계산 → 차트 생성” 진행 과정을 설명</li>
+        <li><strong>st.cache_data(ttl=...)</strong>: 뉴스/수급/가격 조회를 캐시해 데모 안정성 확보</li>
+      </ul>
+    </div>
+    <div class="cons">
+      <h4>조심할 것</h4>
+      <ul>
+        <li>Streamlit은 Next.js처럼 완전한 레이아웃 제어가 어렵기 때문에 CSS는 핵심 여백/카드/폰트만 제한적으로 사용</li>
+        <li>사이드바 메뉴를 너무 많이 늘리면 초심자에게 어렵게 느껴짐</li>
+        <li>실시간 뉴스/수급은 무조건 실시간보다 “캐시된 최신 데이터 + 시각 표시”가 데모에 안정적</li>
+        <li>고급 분석은 기본 화면에 모두 노출하지 않고 전문가 보기(expander/tabs)로 분리</li>
+      </ul>
+    </div>
+  </div>
+</div>
+
+<div class="cards">
+  <div class="card" data-choice="period-engine" onclick="toggleSelect(this)">
+    <div class="card-image">
+      <div class="mockup">
+        <div class="mockup-header">기간 분석 로직</div>
+        <div class="mockup-body">
+          <div class="placeholder">1. 사용자가 1주/2주/1개월/직접 선택</div>
+          <div class="placeholder">2. 보유 종목별 가격 히스토리 조회</div>
+          <div class="placeholder">3. 날짜별 포트폴리오 가치 = Σ 보유수량 × 종가</div>
+          <div class="placeholder">4. 기간 수익률 = (종료 가치 - 시작 가치) / 시작 가치</div>
+          <div class="placeholder">5. 종목별 기여도와 리스크 요약 생성</div>
+        </div>
+      </div>
+    </div>
+    <div class="card-body">
+      <h3>기간 성과</h3>
+      <p>심층 질문이 들어오면 “선택 기간의 시작/종료 가격으로 포트폴리오 가치 변화를 계산한다”고 설명할 수 있습니다.</p>
+    </div>
+  </div>
+
+  <div class="card" data-choice="cohort-kde" onclick="toggleSelect(this)">
+    <div class="card-image">
+      <div class="mockup">
+        <div class="mockup-header">코호트 + 커널 분석</div>
+        <div class="mockup-body">
+          <div class="placeholder">코호트: 매수 월/전략 태그별 평균 수익률 비교</div>
+          <div class="placeholder">커널 밀도: 수익률이 한쪽에 몰렸는지 분포로 확인</div>
+          <div class="placeholder">해석: “내가 어떤 시점/전략에서 자주 흔들리는지” 설명</div>
+        </div>
+      </div>
+    </div>
+    <div class="card-body">
+      <h3>고급 분석</h3>
+      <p>차트가 멋있어 보이는 것에서 끝나지 않고, 사용자가 자기 투자 습관을 이해하는 도구로 설명합니다.</p>
+    </div>
+  </div>
+
+  <div class="card" data-choice="market-context" onclick="toggleSelect(this)">
+    <div class="card-image">
+      <div class="mockup">
+        <div class="mockup-header">뉴스/수급 맥락</div>
+        <div class="mockup-body">
+          <div class="placeholder">보유 종목별 최근 뉴스 카드</div>
+          <div class="placeholder">외국인/기관/개인 순매수 추이</div>
+          <div class="placeholder">가격 변화와 뉴스/수급 이벤트를 타임라인으로 겹쳐 보기</div>
+        </div>
+      </div>
+    </div>
+    <div class="card-body">
+      <h3>시장 맥락</h3>
+      <p>투자 추천처럼 보이지 않게 “왜 가격이 움직였는지 확인할 단서”로 표현합니다.</p>
+    </div>
+  </div>
+</div>
+
+<div class="section">
+  <h3>차트별 쉬운 설명 템플릿</h3>
+  <div class="mockup">
+    <div class="mockup-header">예: 손익 기여도 차트</div>
+    <div class="mockup-body">
+      <p><strong>이 분석은 무엇인가요?</strong><br>포트폴리오 전체 손익에서 어떤 종목이 가장 많이 기여했는지 보여줍니다.</p>
+      <p><strong>어떤 로직으로 동작하나요?</strong><br>각 종목의 평가손익을 계산한 뒤, 손익 절대값이 큰 종목부터 정렬합니다.</p>
+      <p><strong>어떻게 해석하나요?</strong><br>한 종목이 대부분의 수익을 만들었다면 좋은 결과처럼 보여도 집중 위험이 높을 수 있습니다.</p>
+      <p><strong>주의할 점은?</strong><br>과거 기간의 결과이며, 다음 기간의 수익을 보장하지 않습니다. 뉴스와 수급도 함께 봐야 합니다.</p>
+    </div>
+  </div>
+</div>

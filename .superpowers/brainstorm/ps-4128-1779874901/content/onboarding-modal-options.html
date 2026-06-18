@@ -1,0 +1,81 @@
+<h2>첫 접속 튜토리얼 방식</h2>
+<p class="subtitle">
+  직접 입력 중심으로 바꾸면 초심자가 “무엇부터 넣어야 하지?”에서 멈출 수 있습니다. 그래서 첫 방문에만 도움을 주는 온보딩이 필요합니다.
+</p>
+
+<div class="cards">
+  <div class="card" data-choice="coach-modal" onclick="toggleSelect(this)">
+    <div class="card-image">
+      <div class="mockup">
+        <div class="mockup-header">추천: 3단계 코치 모달</div>
+        <div class="mockup-body" style="position:relative; min-height:280px;">
+          <div class="mock-nav">AlphaFolio</div>
+          <div style="display:flex; gap:12px; margin-top:14px;">
+            <div class="mock-sidebar">직접 입력<br>샘플<br>업로드</div>
+            <div class="mock-content">
+              <div class="mock-input">종목명 또는 티커 검색</div>
+              <div class="placeholder">수량 / 평균 매수가 / 시장 자동 매핑</div>
+              <button class="mock-button">분석 시작</button>
+            </div>
+          </div>
+          <div style="position:absolute; left:12%; right:12%; top:58px; background:#111827; border:1px solid #334155; border-radius:14px; padding:18px; box-shadow:0 16px 50px rgba(0,0,0,.35);">
+            <div class="label">STEP 1 / 3</div>
+            <h3 style="margin:6px 0;">종목을 입력하면 표준 포맷으로 정리합니다</h3>
+            <p style="color:#94a3b8; margin:0 0 12px;">삼성전자처럼 종목명으로 검색하거나 005930처럼 티커를 입력하세요. 현재가는 자동 조회됩니다.</p>
+            <button class="mock-button">다음</button>
+          </div>
+        </div>
+      </div>
+    </div>
+    <div class="card-body">
+      <h3>A. 3단계 코치 모달</h3>
+      <p>첫 방문자에게만 입력, 분석 해석, 리포트 저장을 보여줍니다. 실무 앱에서 가장 흔하고 데모 흐름도 안정적입니다.</p>
+    </div>
+  </div>
+
+  <div class="card" data-choice="inline-guide" onclick="toggleSelect(this)">
+    <div class="card-image">
+      <div class="mockup">
+        <div class="mockup-header">인라인 가이드</div>
+        <div class="mockup-body">
+          <div class="placeholder">오늘 할 일: 1 종목 입력 → 2 매수가 확인 → 3 분석 시작</div>
+          <div class="mock-input">종목 검색</div>
+          <button class="mock-button">보유 종목 추가</button>
+          <div class="placeholder">아래에 쉬운 설명 카드가 계속 노출</div>
+        </div>
+      </div>
+    </div>
+    <div class="card-body">
+      <h3>B. 인라인 가이드</h3>
+      <p>모달이 싫은 사용자에게 편하지만, 화면이 계속 복잡해 보일 수 있습니다. 첫인상 디자인 점수에는 조금 불리합니다.</p>
+    </div>
+  </div>
+
+  <div class="card" data-choice="full-wizard" onclick="toggleSelect(this)">
+    <div class="card-image">
+      <div class="mockup">
+        <div class="mockup-header">전체 마법사</div>
+        <div class="mockup-body">
+          <div class="mock-nav">1 투자 성향 → 2 종목 입력 → 3 검증 → 4 결과</div>
+          <div class="placeholder">투자 목적을 먼저 선택하세요</div>
+          <button class="mock-button">다음</button>
+        </div>
+      </div>
+    </div>
+    <div class="card-body">
+      <h3>C. 전체 마법사</h3>
+      <p>초심자에게는 가장 친절하지만 분석 대시보드의 빠른 사용감을 해칩니다. 데모에서는 단계가 길어질 위험이 있습니다.</p>
+    </div>
+  </div>
+</div>
+
+<div class="section">
+  <div class="mockup">
+    <div class="mockup-header">추천 구현 원칙</div>
+    <div class="mockup-body">
+      <p><strong>기본:</strong> 첫 방문 1회만 A 모달 표시, 이후에는 “도움말 다시 보기” 버튼으로 열 수 있게 합니다.</p>
+      <p><strong>분석 설명:</strong> 각 차트 아래에 “이 분석은 무엇인가요?”, “어떻게 해석하나요?”, “주의할 점” 3줄 설명을 접을 수 있게 둡니다.</p>
+      <p><strong>고급 시각화:</strong> 코호트/커널/분산/집중도 분석은 “전문가 보기” 탭에 배치해 초심자 화면을 압박하지 않습니다.</p>
+    </div>
+  </div>
+</div>

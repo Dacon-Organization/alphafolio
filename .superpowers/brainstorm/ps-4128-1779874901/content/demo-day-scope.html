@@ -1,0 +1,39 @@
+<h2>Demo Day 리팩토링의 1순위를 고르기</h2>
+<p class="subtitle">
+  배포본 첫 화면과 현재 코드 상태를 기준으로, 6월 17일 발표에서 가장 크게 점수를 올릴 방향을 먼저 정해야 합니다.
+</p>
+
+<div class="section">
+  <div class="mockup">
+    <div class="mockup-header">현재 배포본 빠른 관찰</div>
+    <div class="mockup-body">
+      <p><strong>좋은 점</strong>: 공개 링크가 이미 있고, 샘플/업로드/직접입력 경로가 준비되어 있으며 테스트도 통과합니다.</p>
+      <p><strong>아쉬운 점</strong>: 좌측 앱명이 아직 "streamlit app"이고, 첫 화면이 썸네일/심사위원 첫인상용으로는 약합니다.</p>
+      <p><strong>기회</strong>: UI 첫인상, 샘플 체험, 리포트 안정성, 발표 스토리를 묶으면 완성도와 디자인 점수를 같이 올릴 수 있습니다.</p>
+    </div>
+  </div>
+</div>
+
+<div class="options">
+  <div class="option" data-choice="a" onclick="toggleSelect(this)">
+    <div class="letter">A</div>
+    <div class="content">
+      <h3>데모 안정화 우선</h3>
+      <p>배포 링크에서 샘플 클릭 → 분석 → 리포트 다운로드까지 절대 깨지지 않는 5분 데모 흐름을 먼저 고정합니다.</p>
+    </div>
+  </div>
+  <div class="option" data-choice="b" onclick="toggleSelect(this)">
+    <div class="letter">B</div>
+    <div class="content">
+      <h3>첫인상/UI 우선</h3>
+      <p>홈, 사이드바, 핵심 KPI, 썸네일 후보 화면을 제품처럼 보이게 다듬어 디자인 점수와 발표 임팩트를 먼저 끌어올립니다.</p>
+    </div>
+  </div>
+  <div class="option" data-choice="c" onclick="toggleSelect(this)">
+    <div class="letter">C</div>
+    <div class="content">
+      <h3>발표 패키지 우선</h3>
+      <p>서비스 가치 제안, PPT 흐름, 썸네일, 발전 가능성(stock-agent 연계)을 하나의 심사위원용 스토리로 먼저 설계합니다.</p>
+    </div>
+  </div>
+</div>
