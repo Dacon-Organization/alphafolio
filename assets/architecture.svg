@@ -1,0 +1,98 @@
+<svg width="980" height="760" viewBox="0 0 980 760" xmlns="http://www.w3.org/2000/svg" font-family="'Segoe UI','Malgun Gothic',sans-serif">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#0b1626"/>
+      <stop offset="1" stop-color="#0a1018"/>
+    </linearGradient>
+    <linearGradient id="accent" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#38bdf8"/>
+      <stop offset="1" stop-color="#34d399"/>
+    </linearGradient>
+    <marker id="arrow" markerWidth="10" markerHeight="10" refX="6" refY="3" orient="auto">
+      <path d="M0,0 L6,3 L0,6 Z" fill="#5b7089"/>
+    </marker>
+  </defs>
+
+  <rect width="980" height="760" rx="18" fill="url(#bg)"/>
+
+  <!-- Title -->
+  <text x="40" y="52" fill="#e7edf5" font-size="26" font-weight="700">AlphaFolio · 시스템 구성도</text>
+  <text x="40" y="78" fill="#7c8ba1" font-size="14">투자 데이터 → Skills 선언적 분석 파이프라인 → 자동 대시보드</text>
+  <rect x="700" y="34" width="240" height="32" rx="16" fill="#13233a" stroke="#22364f"/>
+  <text x="820" y="55" fill="#9fb3cc" font-size="13" text-anchor="middle">Streamlit · Python 단일 스택</text>
+
+  <!-- Layer 1: 입력 채널 -->
+  <g>
+    <rect x="40" y="108" width="900" height="86" rx="12" fill="#0f1d30" stroke="#1d3149"/>
+    <text x="60" y="134" fill="#5fd4a8" font-size="13" font-weight="700">① 입력 채널</text>
+    <rect x="60" y="146" width="270" height="34" rx="8" fill="#15263d"/>
+    <text x="195" y="168" fill="#cdd9e8" font-size="13" text-anchor="middle">📁 파일 업로드 (CSV/XLSX, 5사 프리셋)</text>
+    <rect x="355" y="146" width="270" height="34" rx="8" fill="#15263d"/>
+    <text x="490" y="168" fill="#cdd9e8" font-size="13" text-anchor="middle">🎯 샘플 데이터 3종 + 데모 시나리오</text>
+    <rect x="650" y="146" width="270" height="34" rx="8" fill="#15263d"/>
+    <text x="785" y="168" fill="#cdd9e8" font-size="13" text-anchor="middle">✏️ 직접 입력 (ticker_master 2,768종)</text>
+  </g>
+  <line x1="490" y1="194" x2="490" y2="216" stroke="#5b7089" stroke-width="2" marker-end="url(#arrow)"/>
+
+  <!-- Layer 2: 파싱 -->
+  <g>
+    <rect x="40" y="222" width="900" height="74" rx="12" fill="#0f1d30" stroke="#1d3149"/>
+    <text x="60" y="248" fill="#5fd4a8" font-size="13" font-weight="700">② parsing (5)</text>
+    <text x="60" y="270" fill="#8aa0ba" font-size="12.5">file-detection · column-mapping · normalization · broker-presets · data-integrity-check</text>
+    <text x="60" y="288" fill="#5b7089" font-size="11.5">파일 인식·인코딩 감지 → 컬럼 동의어 매핑 → 숫자/날짜/통화 정규화 → 표준 스키마</text>
+  </g>
+  <line x1="490" y1="296" x2="490" y2="318" stroke="#5b7089" stroke-width="2" marker-end="url(#arrow)"/>
+
+  <!-- Layer 3: 분석 엔진 -->
+  <g>
+    <rect x="40" y="324" width="900" height="86" rx="12" fill="#0f1d30" stroke="#1d3149"/>
+    <text x="60" y="350" fill="#5fd4a8" font-size="13" font-weight="700">③ analysis (10) + 시계열 엔진</text>
+    <text x="60" y="372" fill="#8aa0ba" font-size="12.5">basic / portfolio / advanced-metrics · benchmarks · currency · tax-fee · correlation · income · turnover</text>
+    <text x="60" y="392" fill="#5b7089" font-size="11.5">수익률·샤프·MDD·베타·HHI · 자산곡선(FIFO 실현손익)·롤링 변동성·벤치마크·배당·상관 히트맵</text>
+  </g>
+
+  <!-- branch arrows -->
+  <line x1="490" y1="410" x2="490" y2="430" stroke="#5b7089" stroke-width="2"/>
+  <line x1="270" y1="430" x2="710" y2="430" stroke="#5b7089" stroke-width="2"/>
+  <line x1="270" y1="430" x2="270" y2="452" stroke="#5b7089" stroke-width="2" marker-end="url(#arrow)"/>
+  <line x1="710" y1="430" x2="710" y2="452" stroke="#5b7089" stroke-width="2" marker-end="url(#arrow)"/>
+
+  <!-- Layer 4: viz + insight -->
+  <g>
+    <rect x="40" y="458" width="420" height="74" rx="12" fill="#0f1d30" stroke="#1d3149"/>
+    <text x="60" y="484" fill="#5fd4a8" font-size="13" font-weight="700">④a viz (3)</text>
+    <text x="60" y="506" fill="#8aa0ba" font-size="12.5">chart-selection · chart-style · layout</text>
+    <text x="60" y="524" fill="#5b7089" font-size="11.5">조건 기반 차트 자동 선택 · Plotly 인터랙티브</text>
+  </g>
+  <g>
+    <rect x="520" y="458" width="420" height="74" rx="12" fill="#0f1d30" stroke="#1d3149"/>
+    <text x="540" y="484" fill="#5fd4a8" font-size="13" font-weight="700">④b insight (3)</text>
+    <text x="540" y="506" fill="#8aa0ba" font-size="12.5">pattern-rules · display-rules · safety-disclaimer</text>
+    <text x="540" y="524" fill="#5b7089" font-size="11.5">패턴 감지 → 인사이트 카드 → 투자 안전 고지</text>
+  </g>
+
+  <line x1="270" y1="532" x2="270" y2="556" stroke="#5b7089" stroke-width="2"/>
+  <line x1="710" y1="532" x2="710" y2="556" stroke="#5b7089" stroke-width="2"/>
+  <line x1="270" y1="556" x2="710" y2="556" stroke="#5b7089" stroke-width="2"/>
+  <line x1="490" y1="556" x2="490" y2="576" stroke="#5b7089" stroke-width="2" marker-end="url(#arrow)"/>
+
+  <!-- Layer 5: report -->
+  <g>
+    <rect x="40" y="582" width="900" height="62" rx="12" fill="#0f1d30" stroke="#1d3149"/>
+    <text x="60" y="608" fill="#5fd4a8" font-size="13" font-weight="700">⑤ report (4)</text>
+    <text x="60" y="630" fill="#8aa0ba" font-size="12.5">report-flow · section-specs · export-rules · error-handling → 대시보드 / MD / CSV / HTML 내보내기</text>
+  </g>
+  <line x1="490" y1="644" x2="490" y2="664" stroke="#5b7089" stroke-width="2" marker-end="url(#arrow)"/>
+
+  <!-- Output -->
+  <g>
+    <rect x="40" y="670" width="900" height="60" rx="12" fill="#13233a" stroke="url(#accent)" stroke-width="1.5"/>
+    <text x="60" y="696" fill="#e7edf5" font-size="13" font-weight="700">🖥️ Streamlit 멀티페이지 대시보드</text>
+    <text x="60" y="717" fill="#9fb3cc" font-size="12">🏠 홈 · 📊 포트폴리오 · 📈 성과분석 · ⚠️ 리스크 · 📋 종목상세(4탭) · 📄 리포트 · 🛠️ 관리자</text>
+  </g>
+
+  <!-- Skills instrumentation side rail -->
+  <g>
+    <rect x="0" y="0" width="0" height="0"/>
+  </g>
+</svg>
