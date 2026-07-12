@@ -4,4 +4,4 @@
 -r requirements.txt
 
 # Playwright E2E (tests/test_e2e_live_prices.py)
-pytest-playwright>=0.5.0
+pytest-playwright>=0.8.0
