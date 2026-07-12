@@ -25,5 +25,7 @@
 과거 PR 객체는 umbrella 저장소에 보존됩니다.
 
 초기 운영 PR에서 공통 Python·문서·PR 정책·dependency review workflow와 MIT,
-데이터 출처, CODEOWNERS, Dependabot, Solo ruleset을 적용합니다. 레거시 설계 문서의
-상대 링크 정비와 Streamlit 배포 연결은 별도 작업으로 추적합니다.
+데이터 출처, CODEOWNERS, Dependabot을 적용했습니다. CI run `29182400423`의 필수
+gate 3개가 통과했고, Python CodeQL default setup과 승인 0명의 solo active Ruleset을
+활성화했습니다. 레거시 설계 문서의 상대 링크 정비와 Streamlit 배포 연결은 별도
+작업으로 추적합니다.
