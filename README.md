@@ -1,4 +1,9 @@
-# 월간 해커톤 — 투자 데이터를 시각화하라
+# AlphaFolio — 투자 데이터를 시각화하라
+
+[![CI](https://github.com/Dacon-Organization/alphafolio/actions/workflows/ci.yml/badge.svg)](https://github.com/Dacon-Organization/alphafolio/actions/workflows/ci.yml)
+
+> 2026-07-12에 `Dacon-Organization/Dacon` 모노레포에서 독립 저장소로 이관했습니다.
+> 새 개발과 이슈는 이 저장소에서 관리하며, 과거 PR·브랜치 이력은 umbrella 저장소에 보존됩니다.
 
 > Skills.md 기반 투자 대시보드 설계 대회
 

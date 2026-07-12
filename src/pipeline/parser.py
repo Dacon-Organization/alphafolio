@@ -222,7 +222,7 @@ def _normalize_numbers(df: pd.DataFrame) -> pd.DataFrame:
         if col not in out.columns:
             continue
         s = out[col]
-        if s.dtype == object:
+        if s.dtype == object or pd.api.types.is_string_dtype(s):
             s = s.astype(str).str.replace(",", "", regex=False)
             s = s.str.replace(r"^\((.*)\)$", r"-\1", regex=True)
             s = s.str.replace(r"[₩$€¥]", "", regex=True).str.strip()
