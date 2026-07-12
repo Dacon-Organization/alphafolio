@@ -12,5 +12,5 @@ pytest>=7.4.0
 # 빌드타임 전용 (배포 환경엔 불필요하지만 단일 requirements로 통일)
 python-dotenv>=1.0.0
 pykrx>=1.0.45
-yfinance>=0.2.40
+yfinance>=1.5.1
 OpenDartReader>=0.2.0  # Spec-1 빌드타임 전용 (런타임 미사용)
